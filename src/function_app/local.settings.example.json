@@ -1,0 +1,14 @@
+{
+  "IsEncrypted": false,
+  "Values": {
+    "FUNCTIONS_WORKER_RUNTIME": "python",
+    "AzureWebJobsStorage": "UseDevelopmentStorage=true",
+    "TELEGRAM_BOT_TOKEN": "<token do BotFather>",
+    "TELEGRAM_WEBHOOK_SECRET": "<string aleatória longa>",
+    "FOUNDRY_PROJECT_ENDPOINT": "<copie do portal do Foundry: termina em /api/projects/<projeto>>",
+    "FOUNDRY_AGENT_NAME": "agente-orcamento",
+    "COSMOS_ENDPOINT": "https://<conta>.documents.azure.com:443/",
+    "COSMOS_DATABASE": "orcamento",
+    "TIMEZONE": "America/Sao_Paulo"
+  }
+}

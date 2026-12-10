@@ -1,0 +1,31 @@
+"""Cliente mínimo da Telegram Bot API (https://core.telegram.org/bots/api)."""
+import httpx
+
+BASE = "https://api.telegram.org"
+
+
+class Telegram:
+    def __init__(self, token: str):
+        self._token = token
+        self._http = httpx.Client(base_url=f"{BASE}/bot{token}", timeout=20)
+
+    def _post(self, metodo: str, **payload) -> dict:
+        resp = self._http.post(f"/{metodo}", json={k: v for k, v in payload.items() if v is not None})
+        resp.raise_for_status()
+        return resp.json()["result"]
+
+    def enviar(self, chat_id: int, texto: str, botoes: list[list[dict]] | None = None) -> dict:
+        markup = {"inline_keyboard": botoes} if botoes else None
+        return self._post("sendMessage", chat_id=chat_id, text=texto, reply_markup=markup)
+
+    def editar(self, chat_id: int, message_id: int, texto: str) -> dict:
+        return self._post("editMessageText", chat_id=chat_id, message_id=message_id, text=texto)
+
+    def responder_callback(self, callback_id: str, texto: str | None = None) -> None:
+        self._post("answerCallbackQuery", callback_query_id=callback_id, text=texto)
+
+    def baixar_arquivo(self, file_id: str) -> bytes:
+        caminho = self._post("getFile", file_id=file_id)["file_path"]
+        resp = httpx.get(f"{BASE}/file/bot{self._token}/{caminho}", timeout=30)
+        resp.raise_for_status()
+        return resp.content

@@ -1,0 +1,62 @@
+"""Testes das partes determinísticas (sem Azure): dinheiro, resumo e isolamento entre usuários."""
+from datetime import date
+
+from core.models import Lancamento, Natureza, Orcamento, Status, Tipo, Usuario, formatar_brl, para_centavos
+from core.tools import Contexto, calcular_resumo, executar_tool
+
+
+class RepoFake:
+    """Simula o Cosmos indexando por (userId, id), como a partition key faz."""
+
+    def __init__(self):
+        self.lancamentos: dict[tuple[str, str], Lancamento] = {}
+        self.orcamentos: dict[tuple[str, str], Orcamento] = {}
+
+    def criar_lancamento(self, l):
+        self.lancamentos[(l.userId, l.id)] = l
+
+    def salvar_orcamento(self, o):
+        self.orcamentos[(o.userId, o.id)] = o
+
+    def lancamentos_do_mes(self, uid, mes, status=Status.CONFIRMADO):
+        return [l for (u, _), l in self.lancamentos.items() if u == uid and l.mes == mes and l.status == status]
+
+    def orcamentos_do_mes(self, uid, mes):
+        return [o for (u, _), o in self.orcamentos.items() if u == uid and o.mes == mes]
+
+
+def _usuario(uid):
+    return Usuario(id=uid, userId=uid, nome=uid, telegram_id=hash(uid) % 10**6, categorias=["Mercado", "Lazer", "Salário"])
+
+
+def test_centavos_e_formatacao():
+    assert para_centavos(87.5) == 8750
+    assert para_centavos("0.1") + para_centavos("0.2") == 30
+    assert formatar_brl(123456) == "R$ 1.234,56"
+
+
+def test_registrar_cria_pendente_e_valida_categoria():
+    repo, u = RepoFake(), _usuario("a")
+    ctx = Contexto(usuario=u, repo=repo)
+    ok = executar_tool("registrar_lancamento", '{"tipo":"despesa","valor":87.5,"data":"2026-12-10","categoria":"mercado","descricao":"Extra","origem":"texto"}', ctx)
+    assert ok["status"] == "pendente_confirmacao"
+    assert ctx.pendentes[0].categoria == "Mercado" and ctx.pendentes[0].status == Status.PENDENTE
+    erro = executar_tool("registrar_lancamento", '{"tipo":"despesa","valor":10,"data":"2026-12-10","categoria":"Viagem","descricao":"x","origem":"texto"}', ctx)
+    assert erro["erro"] == "categoria inválida"
+
+
+def test_resumo_planejado_x_realizado():
+    orc = [Orcamento(id="2026-12:Mercado", userId="a", mes="2026-12", categoria="Mercado", natureza=Natureza.VARIAVEL, planejado_centavos=100000)]
+    lanc = [Lancamento(userId="a", tipo=Tipo.DESPESA, valor_centavos=30000, data=date(2026, 12, 1), mes="2026-12", categoria="Mercado", descricao="x", status=Status.CONFIRMADO)]
+    r = calcular_resumo(lanc, orc)
+    assert r["despesas"] == {"planejado": 100000, "realizado": 30000}
+    assert r["categorias"][0]["saldo_centavos"] == 70000
+
+
+def test_usuario_nao_ve_dados_do_outro():
+    repo = RepoFake()
+    a, b = Contexto(usuario=_usuario("a"), repo=repo), Contexto(usuario=_usuario("b"), repo=repo)
+    executar_tool("registrar_lancamento", '{"tipo":"despesa","valor":50,"data":"2026-12-10","categoria":"Lazer","descricao":"cinema","origem":"texto"}', a)
+    a.pendentes[0].status = Status.CONFIRMADO
+    resumo_b = executar_tool("consultar_resumo", '{"mes":"2026-12","categoria":null}', b)
+    assert resumo_b["categorias"] == []

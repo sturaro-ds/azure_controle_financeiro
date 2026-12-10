@@ -1,0 +1,44 @@
+# Registro de decisões (ADRs)
+
+Formato curto: contexto, decisão, alternativas, consequências. Uma entrada por decisão relevante.
+
+## ADR-001: Telegram como canal da fase 1
+- **Contexto:** uso diário só pelo celular; dois usuários (eu e a Bia).
+- **Decisão:** bot no Telegram.
+- **Alternativas:** WhatsApp Cloud API (exige conta Business, número dedicado, cobrança por conversa);
+  MCP no app do Claude (o raciocínio sairia do Foundry, enfraquecendo o objetivo do projeto).
+- **Consequências:** custo zero de canal, suporte nativo a foto, áudio e botões. MCP e WhatsApp ficam para a fase 2.
+
+## ADR-002: Uma implantação multiusuário, isolamento lógico por `userId`
+- **Contexto:** finanças separadas; o free tier do Cosmos DB vale para uma conta por assinatura.
+- **Decisão:** uma única infraestrutura; todo documento tem `userId`, que também é a partition key.
+- **Alternativas:** uma implantação por pessoa (isolamento físico, mas o segundo Cosmos seria cobrado).
+- **Consequências:** custo mínimo; exige teste automatizado garantindo que um usuário nunca lê dados do outro.
+
+## ADR-003: Recursos criados pelo portal na fase 1; IaC na fase 2
+- **Contexto:** prazo de um mês e objetivo de aprender vendo os recursos.
+- **Decisão:** criar pelo portal seguindo `roteiro-portal.md`; Bicep na fase 2.
+- **Alternativas:** Bicep desde o início (reprodutível, mas atrasa e esconde o que está sendo criado).
+- **Consequências:** o roteiro precisa ser fiel ao que foi clicado. Na fase 2 dá para exportar o template
+  do resource group como ponto de partida do Bicep.
+
+## ADR-004: Azure Functions Flex Consumption + Python 3.13
+- **Contexto:** carga baixíssima, pagar por uso; o projeto já está em Python 3.13 (uv).
+- **Decisão:** Function App no plano Flex Consumption.
+- **Alternativas:** Linux Consumption (legado, limitado a Python 3.12 e com aposentadoria anunciada);
+  Container Apps (mais flexível, mais configuração).
+- **Consequências:** escala a zero (cold start de alguns segundos); sem edição de código no portal.
+
+## ADR-005: Confirmação humana fora do loop do agente
+- **Contexto:** erro de extração é inevitável; um run do agente expira em ~10 minutos.
+- **Decisão:** a tool `registrar_lancamento` grava o lançamento como `pendente`; o botão Confirmar do
+  Telegram muda o status direto no Cosmos, sem chamar o modelo.
+- **Alternativas:** gravar direto (rápido, mas erros entram no orçamento); manter o run aberto esperando
+  (estoura timeout e prende a Function).
+- **Consequências:** o dashboard só soma `confirmado`; pendentes antigos podem ser limpos periodicamente.
+
+## ADR-006: Leitura de nota fiscal com o modelo multimodal do agente
+- **Contexto:** reduzir número de serviços.
+- **Decisão:** a foto vai como `input_image` para o mesmo modelo do agente.
+- **Alternativas:** Azure Document Intelligence (modelo prebuilt de recibos; F0 com 500 páginas/mês grátis).
+- **Consequências:** precisão será medida na Etapa 4; Document Intelligence é o plano B.

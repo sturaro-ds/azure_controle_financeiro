@@ -1,0 +1,8 @@
+# Dependências do runtime da Function (o Azure instala a partir deste arquivo no deploy)
+azure-functions
+azure-identity
+azure-cosmos>=4.7
+azure-ai-projects>=2.11
+openai>=3.0
+httpx
+pydantic>=2.7

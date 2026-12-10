@@ -1,0 +1,18 @@
+[project]
+name = "azure-controle-financeiro"
+version = "0.1.0"
+description = "Controle orçamentário com agentes no Azure AI Foundry"
+readme = "README.md"
+requires-python = ">=3.13"
+dependencies = [
+    "azure-functions",
+    "azure-identity",
+    "azure-cosmos>=4.7",
+    "azure-ai-projects>=2.11",
+    "openai>=3.0",
+    "httpx",
+    "pydantic>=2.7",
+]
+
+[dependency-groups]
+dev = ["pytest", "ruff"]
