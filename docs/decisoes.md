@@ -42,3 +42,13 @@ Formato curto: contexto, decisão, alternativas, consequências. Uma entrada por
 - **Decisão:** a foto vai como `input_image` para o mesmo modelo do agente.
 - **Alternativas:** Azure Document Intelligence (modelo prebuilt de recibos; F0 com 500 páginas/mês grátis).
 - **Consequências:** precisão será medida na Etapa 4; Document Intelligence é o plano B.
+
+## ADR-007: Manter Foundry Prompt Agent (SDK azure-ai-projects + openai); LangGraph fica para a fase 2
+
+- **Contexto:** a ideia de usar LangChain/LangGraph/Deep Agents surgiu antes de criar qualquer recurso no Azure. O código atual usa `azure-ai-projects` + cliente `openai` (Responses API) com um Prompt Agent versionado no Foundry e loop de function calling manual em `core/agent.py`. Fluxo pequeno: 4 tools, um passo, prazo de um mês.
+- **Decisão:** manter o stack atual. LangGraph/LangChain ficam como estudo paralelo ou fase 2.
+- **Alternativas:**
+  - LangChain `create_agent` / LangGraph dentro da Function (exige checkpointer para memória e perde o versionamento do agente no Foundry).
+  - LangGraph como hosted agent no Foundry (viável: identidade própria, escala a zero após 15 min ocioso, tracing no App Insights; mas preço, maturidade e passagem segura do `userId` ficaram sem confirmação, e o Responses não documenta metadados confiáveis).
+  - Deep Agents: descartado, serve para planejamento longo e subagentes.
+- **Consequências:** menos peças e traces/avaliações/versionamento nativos do Foundry para a Etapa 4. Perde-se flexibilidade de fluxo (nós separados, grafo explícito) e prende-se ao Foundry, mas `agent.py` e `scripts/criar_agente.py` são pequenos, então migrar depois é barato. Se migrar: grafo em módulo independente, `Contexto` (userId) injetado pelo código, e ADR-005 permanece.

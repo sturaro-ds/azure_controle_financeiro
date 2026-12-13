@@ -14,3 +14,6 @@ wheels/
 local.settings.json
 .python_packages/
 .DS_Store
+
+# Arquivos inuteis para o github
+docs/memoria.md
