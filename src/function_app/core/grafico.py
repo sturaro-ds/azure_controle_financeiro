@@ -358,11 +358,12 @@ def gerar_pngs_detalhes(resumo: dict, titulo: str, nome: str = "") -> list[bytes
                     break
                 cabem.append(c)
                 gasto += _passo(c)
-            if not cabem:  # a página atual está cheia: abre outra
+            # página cheia, ou só uma linha de um painel grande caberia: o painel começa inteiro na página seguinte
+            if not cabem or (paginas[-1] and primeira and len(cabem) < min(2, len(restantes))):
                 paginas.append([])
                 usado = topo
                 continue
-            rotulo = titulo_b if primeira else f"{titulo_b} (cont.)"
+            rotulo = titulo_b if primeira else f"{titulo_b.removeprefix('Despesas ').capitalize()} (cont.)"
             paginas[-1].append((rotulo, real, plano, cabem, receita))
             usado += gasto
             restantes = restantes[len(cabem):]

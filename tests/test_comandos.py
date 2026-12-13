@@ -187,3 +187,17 @@ def test_detalhes_visuais_do_mes_vazio_e_do_mes_com_dados():
     repo.criar_lancamento(_lanc("a", 20000))
     repo.criar_lancamento(_lanc("b", 99999, "Lazer"))
     assert len(detalhes_visuais(repo, "a", "2026-12", "A")) == 1
+
+
+def test_painel_nao_e_dividido_para_deixar_uma_linha_so_e_o_titulo_da_continuacao_e_curto():
+    from core.grafico import gerar_pngs_detalhes
+    V = Natureza.VARIAVEL
+    # 4 receitas + 5 fixas enchem quase toda a página 1; as variáveis só teriam 1 linha ali
+    cats = [(f"Rec{i}", Tipo.RECEITA, Natureza.FIXA) for i in range(3)] + \
+           [(f"Fixa{i}", Tipo.DESPESA, Natureza.FIXA) for i in range(5)] + \
+           [(f"Var{i}", Tipo.DESPESA, V) for i in range(6)]
+    lanc = [_lanc("a", 1000, n, t, nat=nat) for n, t, nat in cats]
+    orc = [Orcamento(id=f"2026-12:{n}:{nat}", userId="a", mes="2026-12", categoria=n, tipo=t, natureza=nat,
+                     planejado_centavos=2000) for n, t, nat in cats]
+    paginas = gerar_pngs_detalhes(calcular_resumo(lanc, orc), "t", "N")
+    assert all(_altura(p) <= 1280 for p in paginas)
