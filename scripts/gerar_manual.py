@@ -10,6 +10,8 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "src" / "function_a
 from core import manual  # noqa: E402
 
 manual.PASTA.mkdir(exist_ok=True)
+for antigo in manual.PASTA.glob("slide_*.png"):  # evita sobrar imagem de um slide removido
+    antigo.unlink()
 for i in range(len(manual.SLIDES)):
     png = manual.gerar_slide(i)
     manual.caminho(i).write_bytes(png)

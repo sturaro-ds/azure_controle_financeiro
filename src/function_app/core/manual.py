@@ -18,18 +18,32 @@ PREFIXO_CALLBACK = "mn"  # callback_data: "mn:<índice do slide>"
 LARGURA, ALTURA, DPI, MARGEM = 390.0, 560.0, 133, 24.0
 
 # Blocos: ("p", texto) parágrafo | ("ex", "você escreve", "o bot entende") | ("pt", texto) item com marcador
-# | ("cor", "#hex", "título", "descrição") | ("cmd", "/comando", "descrição")
+# | ("cor", "#hex", "título", "descrição") | ("cmd", "/comando", "descrição") | ("cat", "Categoria", "exemplos")
 SLIDES: list[dict] = [
     {"kicker": "MANUAL", "titulo": "Seu orçamento\nno Telegram", "blocos": [
-        ("p", "Registre gastos e receitas conversando, veja o mês em um cartão e planeje o mês seguinte em segundos."),
-        ("pt", "Escreva como falaria: “mercado 87,50”"),
-        ("pt", "Mande a foto da nota fiscal"),
-        ("pt", "Confirme cada lançamento com um toque"),
-        ("pt", "/resumo mostra planejado × realizado"),
-        ("pt", "/planejar prepara o mês novo"),
-        ("p", "Deslize pelos botões ‹ › abaixo para ver cada parte."),
+        ("p", "O caminho é simples: planejar o mês, lançar o que acontece e conferir o resultado."),
+        ("pt", "1 · Planejar: quanto você pretende ganhar e gastar"),
+        ("pt", "2 · Lançar: escreva ou mande a foto da nota"),
+        ("pt", "3 · Conferir: o /resumo compara planejado e realizado"),
+        ("p", "Use os botões ‹ › abaixo para avançar. Para voltar aqui, envie /manual."),
     ]},
-    {"kicker": "1 · REGISTRAR", "titulo": "Escreva do jeito\nque falaria", "blocos": [
+    {"kicker": "1 · PLANEJAR", "titulo": "Comece pelo plano\ndo mês", "blocos": [
+        ("p", "Todo mês, porque parcelas terminam e valores mudam. No dia 1, às 8h, o bot lembra você."),
+        ("cmd", "/planejar", "mostra o plano do mês anterior"),
+        ("cmd", "Copiar tudo", "traz todas as linhas"),
+        ("cmd", "Copiar só as fixas", "você define as variáveis"),
+        ("cmd", "Começar do zero", "plano em branco"),
+        ("p", "Nada é copiado sem você tocar, e o que você já ajustou nunca é sobrescrito. Outro mês: /planejar 2027-01."),
+    ]},
+    {"kicker": "1 · PLANEJAR", "titulo": "Defina os valores\nconversando", "blocos": [
+        ("p", "Diga o valor previsto de cada item e se é fixo ou variável:"),
+        ("ex", "salário 6000 fixa", "Receita planejada · Salário"),
+        ("ex", "condomínio 980 fixa", "Despesa planejada · Moradia"),
+        ("ex", "mercado 1200 variável", "Despesa planejada · Mercado"),
+        ("ex", "transporte fixa 1150 e variável 400", "Duas linhas em Transporte"),
+        ("p", "Para ajustar, repita com o novo valor: “mercado variável 1300”."),
+    ]},
+    {"kicker": "2 · LANÇAR", "titulo": "Escreva do jeito\nque falaria", "blocos": [
         ("ex", "mercado 87,50", "Mercado · variável · hoje"),
         ("ex", "uber 23,50 ontem", "Transporte · variável · ontem"),
         ("ex", "parcela do carro 1150", "Transporte · fixa"),
@@ -37,40 +51,63 @@ SLIDES: list[dict] = [
         ("ex", "recebi o salário 6000", "Receita · Salário · fixa"),
         ("p", "Se faltar algo (como o valor), o bot pergunta em vez de adivinhar."),
     ]},
-    {"kicker": "2 · FIXA OU VARIÁVEL", "titulo": "Cada lançamento\ntem a sua natureza", "blocos": [
-        ("p", "Fixa: valor previsível que se repete. Aluguel, condomínio, parcela, mensalidade, salário."),
-        ("p", "Variável: muda ou é eventual. Mercado, luz, Uber, lazer, freela."),
-        ("p", "A mesma categoria pode ter as duas: Transporte fixa (parcela) e Transporte variável (Uber)."),
-        ("p", "Categorias: Moradia, Contas da casa, Mercado, Alimentação fora, Transporte, Saúde, Educação, Lazer, "
-              "Assinaturas, Compras, Presentes, Outros. Receitas: Salário e Outras receitas."),
+    {"kicker": "2 · LANÇAR", "titulo": "Fixa ou variável?", "blocos": [
+        ("p", "Cada lançamento tem a sua natureza, e é ela que separa o que se repete do que muda."),
+        ("p", "Fixa: valor previsível que se repete. Aluguel, condomínio, parcela, mensalidade, plano de saúde, salário."),
+        ("p", "Variável: muda ou é eventual. Mercado, luz, Uber, farmácia, lazer, freela."),
+        ("p", "A mesma categoria pode ter as duas: Transporte fixa (parcela do carro) e Transporte variável (Uber)."),
+        ("p", "O bot decide pelo que você escreveu. Para forçar, diga “fixa” ou “variável” na mensagem."),
     ]},
-    {"kicker": "3 · FOTO E CONFIRMAÇÃO", "titulo": "Foto da nota,\nconfirmação num toque", "blocos": [
+    {"kicker": "2 · CATEGORIAS (1/3)", "titulo": "Receitas e casa", "blocos": [
+        ("cat", "Salário", "salário, 13º, férias, adiantamento, bônus"),
+        ("cat", "Outras receitas", "freela, reembolso, venda de algo, rendimentos"),
+        ("cat", "Moradia", "aluguel, financiamento do imóvel, condomínio (com a água do rateio), IPTU, reforma"),
+        ("cat", "Contas da casa", "luz, gás, internet, telefone e celular"),
+        ("cat", "Mercado", "supermercado, feira, padaria, açougue, limpeza"),
+    ]},
+    {"kicker": "2 · CATEGORIAS (2/3)", "titulo": "Rua e rotina", "blocos": [
+        ("cat", "Alimentação fora", "restaurante, bar, iFood, café, lanche no trabalho"),
+        ("cat", "Transporte", "combustível, Uber/99, ônibus, estacionamento, pedágio, IPVA, seguro, parcela do carro"),
+        ("cat", "Saúde", "farmácia, consulta, exame, plano de saúde, dentista, terapia, academia"),
+        ("cat", "Educação", "mensalidade, curso, workshop, livro, material escolar"),
+    ]},
+    {"kicker": "2 · CATEGORIAS (3/3)", "titulo": "Estilo de vida", "blocos": [
+        ("cat", "Lazer", "cinema, show, viagem, passeio, jogos, hobby"),
+        ("cat", "Assinaturas", "Netflix, Spotify, iCloud, aplicativos"),
+        ("cat", "Compras", "roupa, eletrônicos, utensílios, móveis"),
+        ("cat", "Presentes", "presente para outras pessoas, doações, vaquinhas"),
+        ("cat", "Outros", "só quando nada acima serve"),
+        ("p", "Em dúvida entre duas, o bot escolhe a mais provável e diz qual escolheu."),
+    ]},
+    {"kicker": "2 · LANÇAR", "titulo": "Foto da nota,\nconfirmação num toque", "blocos": [
         ("pt", "Envie a foto do recibo, com ou sem legenda. O bot lê valor, local e data."),
         ("pt", "Todo lançamento chega com os botões Confirmar e Cancelar."),
         ("pt", "Só os confirmados entram no resumo."),
         ("pt", "Fatura de cartão: o bot avisa antes de lançar, para você não contar as compras duas vezes."),
+        ("pt", "Transferência entre pessoas: o bot pergunta se é despesa, receita ou se não deve registrar."),
     ]},
-    {"kicker": "4 · /planejar", "titulo": "Planeje o mês\nem poucos toques", "blocos": [
-        ("p", "Todo mês, porque parcelas terminam e valores mudam. No dia 1, às 8h, o bot lembra você."),
-        ("cmd", "/planejar", "mostra o plano do mês anterior"),
-        ("cmd", "Copiar tudo", "traz todas as linhas"),
-        ("cmd", "Copiar só as fixas", "você define as variáveis"),
-        ("cmd", "Começar do zero", "plano em branco"),
-        ("p", "Depois, ajuste pelo chat: “mercado variável 1300”, “condomínio 980 fixa”."),
-    ]},
-    {"kicker": "5 · /resumo", "titulo": "O mês em\num cartão", "blocos": [
-        ("p", "O saldo do mês fica em destaque e cada categoria ganha uma barra."),
+    {"kicker": "3 · CONFERIR", "titulo": "O mês em\num cartão", "blocos": [
+        ("p", "O /resumo mostra o saldo do mês em destaque e uma barra por categoria, do planejado ao realizado."),
         ("cor", AZUL, "Azul", "dentro do planejado"),
         ("cor", LARANJA, "Laranja", "variável acima de 80%"),
         ("cor", VERMELHO, "Vermelho", "passou do planejado"),
         ("cor", VERDE, "Verde", "fixa no valor previsto"),
-        ("p", "Outro mês: /resumo 2026-11 ou /resumo 11/2026."),
+        ("p", "Sem barra: categoria sem orçamento. Outro mês: /resumo 2026-11 ou /resumo 11/2026."),
     ]},
-    {"kicker": "6 · COMANDOS E DICAS", "titulo": "Tudo à mão", "blocos": [
+    {"kicker": "RESUMÃO", "titulo": "A rotina do mês\nem um minuto", "blocos": [
+        ("cat", "Dia 1 · Planejar", "/planejar, copie o mês anterior e ajuste: “mercado variável 1300”"),
+        ("cat", "No dia a dia · Lançar", "escreva “mercado 87,50” ou mande a foto da nota e toque em Confirmar"),
+        ("cat", "Quando quiser · Conferir", "/resumo mostra o saldo e uma barra por categoria"),
+        ("cat", "Fixa ou variável", "fixa se repete todo mês; variável muda. Diga na mensagem para forçar"),
+        ("cat", "Verde, azul, laranja, vermelho", "em dia, dentro do plano, perto do limite, estourou"),
+        ("p", "Dúvida? /manual abre este guia de novo."),
+    ]},
+    {"kicker": "DICAS", "titulo": "Tudo à mão", "blocos": [
         ("cmd", "/manual", "este guia (também /start)"),
-        ("cmd", "/resumo", "cartão do mês"),
         ("cmd", "/planejar", "planejamento do mês"),
-        ("p", "Você também pode perguntar: “quanto gastei com mercado?” ou “quanto sobrou este mês?”."),
+        ("cmd", "/resumo", "cartão do mês"),
+        ("p", "Também dá para perguntar: “quanto gastei com mercado?” ou “quanto sobrou este mês?”."),
+        ("p", "Esqueceu de confirmar? O lançamento fica pendente e não entra no resumo."),
         ("p", "Cada pessoa vê só os próprios dados. Não envie senhas nem o número completo do cartão."),
     ]},
 ]
@@ -129,6 +166,9 @@ def gerar_slide(indice: int) -> bytes:
             texto(MARGEM + 40, y - 1, bloco[2], 15, forte=True)
             texto(MARGEM + 40 + 82, y - 1, bloco[3], 13.5, TEXTO_SECUNDARIO)
             y += 30
+        elif tipo == "cat":
+            texto(MARGEM, y, bloco[1], 15, forte=True)
+            y = paragrafo(MARGEM, y + 20, bloco[2], 13.5, TEXTO_SECUNDARIO, util, entrelinha=1.35) + 10
         elif tipo == "cmd":
             texto(MARGEM, y, bloco[1], 15, AZUL, forte=True)
             y = paragrafo(MARGEM + 156, y, bloco[2], 13.5, TEXTO_SECUNDARIO, util - 156) + 8

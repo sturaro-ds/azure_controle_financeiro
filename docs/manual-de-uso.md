@@ -18,9 +18,27 @@ Este manual explica como usar o bot no Telegram. No próprio bot, o comando `/ma
 | `/planejar` | Planejamento do mês: mostra o plano e, se o mês estiver vazio, oferece copiar o do mês anterior. |
 | `/planejar 2027-01` | O mesmo para outro mês. |
 
-Tudo o que não é comando é conversa livre com o agente (seções 3 a 6).
+Tudo o que não é comando é conversa livre com o agente (seções 3, 4 e 7).
 
-## 3. Registrar despesas e receitas
+## 3. Planejar o mês (`/planejar`)
+
+O planejamento é feito **todo mês**, de propósito: parcelas terminam e valores mudam, então nada é herdado sem você ver.
+
+1. Envie `/planejar` (no dia 1 o bot também manda um lembrete às 8h).
+2. Se o mês ainda não tem plano, o bot mostra o plano do mês anterior, agrupado em receitas, despesas fixas e despesas variáveis, com o saldo planejado.
+3. Escolha um botão:
+   - **Copiar tudo:** traz todas as linhas.
+   - **Copiar só as fixas:** traz receitas e despesas fixas; você define as variáveis.
+   - **Começar do zero:** em branco.
+4. Ajuste pelo chat, em linguagem natural:
+   - `mercado variável 1300`
+   - `condomínio 980 fixa`
+   - `salário 6000 fixa`
+   - `transporte fixa 1150 e transporte variável 400`
+
+A cópia nunca sobrescreve o que você já ajustou, e tocar duas vezes não duplica nada.
+
+## 4. Lançar despesas e receitas
 
 Escreva do jeito que falaria. O agente descobre valor, categoria, data e se é fixa ou variável.
 
@@ -49,32 +67,14 @@ Escreva do jeito que falaria. O agente descobre valor, categoria, data e se é f
 
 Cada lançamento tem a sua natureza; a mesma categoria pode ter as duas (Transporte fixa = parcela do carro, Transporte variável = Uber).
 
-### Categorias
+### Categorias e exemplos
 
 **Receitas:** Salário, Outras receitas.
 **Despesas:** Moradia, Contas da casa (luz, gás, internet, telefone), Mercado, Alimentação fora, Transporte, Saúde, Educação, Lazer, Assinaturas, Compras, Presentes, Outros.
 
 Para ver a lista a qualquer momento, pergunte: `quais são as categorias?`
 
-## 4. Planejamento do mês (`/planejar`)
-
-O planejamento é feito **todo mês**, de propósito: parcelas terminam e valores mudam, então nada é herdado sem você ver.
-
-1. Envie `/planejar` (no dia 1 o bot também manda um lembrete às 8h).
-2. Se o mês ainda não tem plano, o bot mostra o plano do mês anterior, agrupado em receitas, despesas fixas e despesas variáveis, com o saldo planejado.
-3. Escolha um botão:
-   - **Copiar tudo:** traz todas as linhas.
-   - **Copiar só as fixas:** traz receitas e despesas fixas; você define as variáveis.
-   - **Começar do zero:** em branco.
-4. Ajuste pelo chat, em linguagem natural:
-   - `mercado variável 1300`
-   - `condomínio 980 fixa`
-   - `salário 6000 fixa`
-   - `transporte fixa 1150 e transporte variável 400`
-
-A cópia nunca sobrescreve o que você já ajustou, e tocar duas vezes não duplica nada.
-
-## 5. Resumo do mês (`/resumo`)
+## 5. Conferir o mês (`/resumo`)
 
 O cartão mostra:
 
@@ -92,7 +92,17 @@ O cartão mostra:
 
 Só lançamentos **confirmados** entram na conta.
 
-## 6. Consultas em linguagem natural
+## 6. Resumão: a rotina do mês
+
+| Quando | O que fazer |
+| --- | --- |
+| Dia 1 | `/planejar`: copie o mês anterior e ajuste (`mercado variável 1300`) |
+| No dia a dia | Escreva `mercado 87,50` ou mande a foto da nota e toque em **Confirmar** |
+| Quando quiser | `/resumo` mostra o saldo e uma barra por categoria |
+
+Lembretes rápidos: fixa se repete todo mês e variável muda (diga na mensagem para forçar); verde, azul, laranja e vermelho significam em dia, dentro do plano, perto do limite e estourou; `/manual` abre o guia de novo.
+
+## 7. Consultas em linguagem natural
 
 Pergunte ao agente, por exemplo:
 
@@ -102,7 +112,7 @@ Pergunte ao agente, por exemplo:
 
 Para ver o desenho completo, use `/resumo`.
 
-## 7. Dúvidas comuns
+## 8. Dúvidas comuns
 
 | Situação | O que fazer |
 | --- | --- |
@@ -112,7 +122,7 @@ Para ver o desenho completo, use `/resumo`.
 | "Usuário não cadastrado" | Envie o id mostrado ao administrador. |
 | Mês errado no `/resumo` | Use `/resumo 2026-11` ou `/resumo 11/2026`. |
 
-## 8. Privacidade
+## 9. Privacidade
 
 - Cada pessoa vê apenas os próprios dados; o código decide quem é você pelo seu id do Telegram, nunca o texto da mensagem.
 - Não envie senhas ou números completos de cartão. Fotos de nota são lidas só para extrair os dados do lançamento.
