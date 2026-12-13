@@ -1,0 +1,118 @@
+# Manual de uso do bot de orçamento
+
+Este manual explica como usar o bot no Telegram. No próprio bot, o comando `/manual` mostra uma versão em carrossel de imagens.
+
+## 1. Primeiro acesso
+
+1. Abra o bot no Telegram e toque em **Iniciar** (ou envie `/start`).
+2. Se o bot responder *"Usuário não cadastrado. Seu id do Telegram é N"*, envie esse número para quem administra o bot. O cadastro é feito uma vez, e cada pessoa tem as suas finanças separadas.
+3. Depois de cadastrada, é só conversar.
+
+## 2. Comandos (menu)
+
+| Comando | O que faz |
+| --- | --- |
+| `/manual` | Mostra este manual em carrossel de imagens (use ‹ e › para navegar). `/start` e `/ajuda` fazem o mesmo. |
+| `/resumo` | Cartão do mês atual: saldo, receitas, despesas e uma barra por categoria (planejado × realizado). |
+| `/resumo 2026-11` ou `/resumo 11/2026` | O mesmo cartão para outro mês. |
+| `/planejar` | Planejamento do mês: mostra o plano e, se o mês estiver vazio, oferece copiar o do mês anterior. |
+| `/planejar 2027-01` | O mesmo para outro mês. |
+
+Tudo o que não é comando é conversa livre com o agente (seções 3 a 6).
+
+## 3. Registrar despesas e receitas
+
+Escreva do jeito que falaria. O agente descobre valor, categoria, data e se é fixa ou variável.
+
+| Você escreve | O bot entende |
+| --- | --- |
+| `mercado 87,50` | Despesa de R$ 87,50, Mercado, variável, hoje |
+| `uber 23,50 ontem` | Despesa, Transporte, variável, data de ontem |
+| `parcela do carro 1150` | Despesa, Transporte, **fixa** |
+| `condomínio 980` | Despesa, Moradia, **fixa** (a água já vem no rateio) |
+| `conta de luz 142,30` | Despesa, Contas da casa, variável |
+| `mensalidade da faculdade 1200` | Despesa, Educação, fixa |
+| `curso de inglês avulso 300` | Despesa, Educação, variável |
+| `recebi o salário 6000` | Receita, Salário, fixa |
+| `freela 800` | Receita, Outras receitas, variável |
+
+**Foto de nota ou recibo:** envie a foto (com ou sem legenda). O bot lê o valor, o local e a data.
+
+**Confirmação:** todo lançamento chega com os botões **Confirmar** e **Cancelar**. Só os confirmados entram nos resumos.
+
+**Quando falta informação**, o bot pergunta em vez de adivinhar: sem valor (`gastei no mercado`), fatura de cartão (para não contar duas vezes as compras já lançadas) ou transferência.
+
+### Fixa × variável
+
+- **Fixa:** valor previsível que se repete (aluguel, condomínio, parcela, mensalidade, salário).
+- **Variável:** muda a cada mês ou é eventual (mercado, luz, Uber, lazer, freela).
+
+Cada lançamento tem a sua natureza; a mesma categoria pode ter as duas (Transporte fixa = parcela do carro, Transporte variável = Uber).
+
+### Categorias
+
+**Receitas:** Salário, Outras receitas.
+**Despesas:** Moradia, Contas da casa (luz, gás, internet, telefone), Mercado, Alimentação fora, Transporte, Saúde, Educação, Lazer, Assinaturas, Compras, Presentes, Outros.
+
+Para ver a lista a qualquer momento, pergunte: `quais são as categorias?`
+
+## 4. Planejamento do mês (`/planejar`)
+
+O planejamento é feito **todo mês**, de propósito: parcelas terminam e valores mudam, então nada é herdado sem você ver.
+
+1. Envie `/planejar` (no dia 1 o bot também manda um lembrete às 8h).
+2. Se o mês ainda não tem plano, o bot mostra o plano do mês anterior, agrupado em receitas, despesas fixas e despesas variáveis, com o saldo planejado.
+3. Escolha um botão:
+   - **Copiar tudo:** traz todas as linhas.
+   - **Copiar só as fixas:** traz receitas e despesas fixas; você define as variáveis.
+   - **Começar do zero:** em branco.
+4. Ajuste pelo chat, em linguagem natural:
+   - `mercado variável 1300`
+   - `condomínio 980 fixa`
+   - `salário 6000 fixa`
+   - `transporte fixa 1150 e transporte variável 400`
+
+A cópia nunca sobrescreve o que você já ajustou, e tocar duas vezes não duplica nada.
+
+## 5. Resumo do mês (`/resumo`)
+
+O cartão mostra:
+
+- **Saldo do mês** em destaque (receitas − despesas realizadas), em vermelho se negativo.
+- Receitas realizadas e o plano, e o total de fixas e variáveis.
+- **Uma barra por categoria** (as 7 maiores; o resto vira "Outras"):
+
+| Cor | Significado |
+| --- | --- |
+| Azul | Dentro do planejado |
+| Laranja | Despesa variável acima de 80% do planejado |
+| Vermelho | Passou do planejado ("Acima em R$ X") |
+| Verde | Despesa fixa que chegou ao valor previsto ("Em dia") |
+| Sem barra | Categoria sem orçamento ("Sem orçamento definido") |
+
+Só lançamentos **confirmados** entram na conta.
+
+## 6. Consultas em linguagem natural
+
+Pergunte ao agente, por exemplo:
+
+- `quanto gastei com mercado este mês?`
+- `como está o orçamento de transporte?`
+- `quanto sobrou este mês?`
+
+Para ver o desenho completo, use `/resumo`.
+
+## 7. Dúvidas comuns
+
+| Situação | O que fazer |
+| --- | --- |
+| Registrei errado e já confirmei | Registre o contrário ou peça ao administrador para ajustar (edição de lançamentos virá em uma próxima versão). |
+| Esqueci de confirmar | O lançamento fica pendente e não entra no resumo; envie de novo. |
+| O bot não responde | Ele pode estar iniciando (a primeira resposta do dia demora alguns segundos). Aguarde e tente de novo. |
+| "Usuário não cadastrado" | Envie o id mostrado ao administrador. |
+| Mês errado no `/resumo` | Use `/resumo 2026-11` ou `/resumo 11/2026`. |
+
+## 8. Privacidade
+
+- Cada pessoa vê apenas os próprios dados; o código decide quem é você pelo seu id do Telegram, nunca o texto da mensagem.
+- Não envie senhas ou números completos de cartão. Fotos de nota são lidas só para extrair os dados do lançamento.

@@ -39,6 +39,11 @@ class Repositorio:
         )
         return Usuario.model_validate(itens[0]) if itens else None
 
+    def listar_usuarios(self) -> list[Usuario]:
+        # Container minúsculo (poucas pessoas): a query entre partições custa quase nada. Usado só no lembrete mensal.
+        itens = self._usuarios.query_items("SELECT * FROM c", enable_cross_partition_query=True)
+        return [Usuario.model_validate(i) for i in itens]
+
     def salvar_usuario(self, usuario: Usuario) -> None:
         self._usuarios.upsert_item(usuario.model_dump(mode="json"))
 

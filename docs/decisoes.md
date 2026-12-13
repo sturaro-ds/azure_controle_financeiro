@@ -52,3 +52,10 @@ Formato curto: contexto, decisão, alternativas, consequências. Uma entrada por
   - LangGraph como hosted agent no Foundry (viável: identidade própria, escala a zero após 15 min ocioso, tracing no App Insights; mas preço, maturidade e passagem segura do `userId` ficaram sem confirmação, e o Responses não documenta metadados confiáveis).
   - Deep Agents: descartado, serve para planejamento longo e subagentes.
 - **Consequências:** menos peças e traces/avaliações/versionamento nativos do Foundry para a Etapa 4. Perde-se flexibilidade de fluxo (nós separados, grafo explícito) e prende-se ao Foundry, mas `agent.py` e `scripts/criar_agente.py` são pequenos, então migrar depois é barato. Se migrar: grafo em módulo independente, `Contexto` (userId) injetado pelo código, e ADR-005 permanece.
+
+## ADR-008: Visão do mês como imagem no Telegram, em vez de dashboard (por ora)
+
+- **Contexto:** o dashboard exigiria hospedagem, autenticação e link seguro. O uso real é no celular, dentro do Telegram.
+- **Decisão:** `/resumo` gera um cartão PNG (matplotlib, tema escuro estilo iOS, lista de medidores com a barra sob o nome); `/planejar` e `/manual` são tratados só pelo código, sem modelo. O manual é um carrossel de imagens embutido no pacote da Function e navegado por botões (`editMessageMedia`), sem Storage nem link público.
+- **Alternativas:** dashboard web na própria Function com link mágico e token HMAC (desenhado, fica para a fase 2); imagens no Blob Storage.
+- **Consequências:** zero infraestrutura extra e resposta rápida. Limites: o Telegram reduz fotos acima de 1280 px de lado (o cartão tem 720 px de largura e no máximo 7 categorias) e não há interação além dos botões.

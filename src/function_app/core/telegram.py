@@ -1,4 +1,6 @@
 """Cliente mínimo da Telegram Bot API (https://core.telegram.org/bots/api)."""
+import json
+
 import httpx
 
 BASE = "https://api.telegram.org"
@@ -18,12 +20,26 @@ class Telegram:
         markup = {"inline_keyboard": botoes} if botoes else None
         return self._post("sendMessage", chat_id=chat_id, text=texto, reply_markup=markup)
 
-    def enviar_foto(self, chat_id: int, png: bytes, legenda: str | None = None) -> dict:
+    def enviar_foto(self, chat_id: int, png: bytes, legenda: str | None = None,
+                    botoes: list[list[dict]] | None = None) -> dict:
         # sendPhoto com arquivo exige multipart (não JSON); a legenda aceita até 1024 caracteres.
         resp = self._http.post(
             "/sendPhoto",
-            data={"chat_id": chat_id, **({"caption": legenda} if legenda else {})},
+            data={"chat_id": chat_id, **({"caption": legenda} if legenda else {}),
+                  **({"reply_markup": json.dumps({"inline_keyboard": botoes})} if botoes else {})},
             files={"photo": ("resumo.png", png, "image/png")},
+        )
+        resp.raise_for_status()
+        return resp.json()["result"]
+
+    def trocar_foto(self, chat_id: int, message_id: int, png: bytes, botoes: list[list[dict]] | None = None) -> dict:
+        """Troca a imagem de uma mensagem já enviada (editMessageMedia; o arquivo vai como 'attach://')."""
+        resp = self._http.post(
+            "/editMessageMedia",
+            data={"chat_id": chat_id, "message_id": message_id,
+                  "media": json.dumps({"type": "photo", "media": "attach://foto"}),
+                  **({"reply_markup": json.dumps({"inline_keyboard": botoes})} if botoes else {})},
+            files={"foto": ("slide.png", png, "image/png")},
         )
         resp.raise_for_status()
         return resp.json()["result"]

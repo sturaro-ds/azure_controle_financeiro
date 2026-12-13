@@ -10,12 +10,19 @@ from .models import formatar_brl
 from .tools import calcular_resumo
 
 MESES = ["jan", "fev", "mar", "abr", "mai", "jun", "jul", "ago", "set", "out", "nov", "dez"]
+MESES_EXTENSO = ["janeiro", "fevereiro", "março", "abril", "maio", "junho", "julho", "agosto", "setembro", "outubro",
+                 "novembro", "dezembro"]
 USO = "Use /resumo para o mês atual, ou /resumo 2026-11 (ou 11/2026) para outro mês."
 
 
 def nome_do_mes(mes: str) -> str:
     ano, m = mes.split("-")
     return f"{MESES[int(m) - 1]}/{ano}"
+
+
+def nome_extenso(mes: str) -> str:
+    ano, m = mes.split("-")
+    return f"{MESES_EXTENSO[int(m) - 1]} de {ano}"
 
 
 def interpretar_mes(argumento: str, hoje: date) -> str | None:
@@ -30,6 +37,12 @@ def interpretar_mes(argumento: str, hoje: date) -> str | None:
     else:
         return None
     return f"{ano:04d}-{mes:02d}" if 1 <= mes <= 12 else None
+
+
+def _legenda_curta(resumo: dict, mes: str) -> str:
+    """Legenda da imagem (a imagem já traz os detalhes; este texto serve a leitores de tela e a quem copia)."""
+    saldo = resumo["receitas"]["realizado"] - resumo["despesas"]["realizado"]
+    return f"Resumo de {nome_do_mes(mes)} · saldo do mês {formatar_brl(saldo)}"
 
 
 def _legenda(resumo: dict, mes: str) -> str:
@@ -57,5 +70,5 @@ def resumo_visual(repo, user_id: str, mes: str) -> tuple[bytes | None, str]:
     if not lancamentos and not orcamentos:
         return None, f"Ainda não há lançamentos confirmados nem orçamento em {nome_do_mes(mes)}."
     resumo = calcular_resumo(lancamentos, orcamentos)
-    png = gerar_png_despesas(resumo, f"Despesas · {nome_do_mes(mes)}")
-    return png, _legenda(resumo, mes)
+    png = gerar_png_despesas(resumo, nome_extenso(mes))
+    return png, (_legenda_curta(resumo, mes) if png else _legenda(resumo, mes))

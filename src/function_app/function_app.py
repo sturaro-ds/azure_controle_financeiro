@@ -14,9 +14,11 @@ from functools import lru_cache
 from zoneinfo import ZoneInfo
 
 import azure.functions as func
+import httpx
 
 from core.agent import Agente
-from core.comandos import USO, interpretar_mes, resumo_visual
+from core import manual, planejamento
+from core.comandos import USO, interpretar_mes, nome_do_mes, nome_extenso, resumo_visual
 from core.config import get_settings
 from core.models import Natureza, Status, Tipo, formatar_brl
 from core.repository import Repositorio
@@ -71,8 +73,15 @@ def _tratar_mensagem(msg: dict) -> None:
         return
 
     comando, _, argumento = (msg.get("text") or "").strip().partition(" ")
-    if comando.split("@")[0] == "/resumo":  # "/resumo@nome_do_bot" também vale
+    nome_do_comando = comando.split("@")[0]  # "/resumo@nome_do_bot" também vale
+    if nome_do_comando == "/resumo":
         _tratar_resumo(chat_id, usuario, argumento)
+        return
+    if nome_do_comando == "/planejar":
+        _tratar_planejar(chat_id, usuario, argumento)
+        return
+    if nome_do_comando in ("/manual", "/start", "/ajuda"):
+        _telegram().enviar_foto(chat_id, manual.ler_slide(0), botoes=manual.botoes(0))
         return
 
     texto = msg.get("text") or msg.get("caption")
@@ -113,8 +122,71 @@ def _tratar_resumo(chat_id: int, usuario, argumento: str) -> None:
         _telegram().enviar_foto(chat_id, png, legenda)
 
 
+def _tratar_planejar(chat_id: int, usuario, argumento: str) -> None:
+    """/planejar [mês]: mostra o plano do mês anterior com botões para copiar. Sem modelo."""
+    hoje = datetime.now(ZoneInfo(get_settings().timezone)).date()
+    destino = interpretar_mes(argumento, hoje)
+    if destino is None:
+        _telegram().enviar(chat_id, USO.replace("/resumo", "/planejar"))
+        return
+    atual = _repo().orcamentos_do_mes(usuario.userId, destino)
+    if atual:
+        texto = planejamento.texto_do_plano(atual, f"Planejamento de {nome_extenso(destino)}")
+        _telegram().enviar(chat_id, texto + "\n\nPara ajustar, escreva por exemplo: mercado variável 1300")
+        return
+    origem = planejamento.mes_anterior(destino)
+    anterior = _repo().orcamentos_do_mes(usuario.userId, origem)
+    if not anterior:
+        _telegram().enviar(chat_id, f"Ainda não há planejamento em {nome_extenso(destino)} nem em {nome_extenso(origem)}.\n\n"
+                                    + planejamento.COMO_PLANEJAR)
+        return
+    texto = planejamento.texto_do_plano(anterior, f"{nome_extenso(destino)} ainda não tem planejamento. Em {nome_extenso(origem)}:")
+    _telegram().enviar(chat_id, texto + "\n\nO que você quer fazer?", planejamento.botoes(destino))
+
+
+def _tratar_planejamento_callback(cb: dict, usuario, data: str) -> None:
+    _, modo, destino = data.split(":", 2)
+    hoje = datetime.now(ZoneInfo(get_settings().timezone)).date()
+    if modo not in planejamento.MODOS or interpretar_mes(destino, hoje) != destino:
+        _telegram().responder_callback(cb["id"], "Ação inválida")
+        return
+    origem = planejamento.mes_anterior(destino)
+    msg = cb["message"]
+    if modo == "z":
+        _telegram().editar(msg["chat"]["id"], msg["message_id"],
+                           f"Plano de {nome_extenso(destino)} em branco.\n\n" + planejamento.COMO_PLANEJAR)
+        _telegram().responder_callback(cb["id"], "Começando do zero")
+        return
+    n = planejamento.copiar_plano(_repo(), usuario.userId, origem, destino, apenas_fixas=modo == "f")
+    plano = planejamento.texto_do_plano(_repo().orcamentos_do_mes(usuario.userId, destino), f"Planejamento de {nome_extenso(destino)}")
+    cabecalho = (f"Copiei {n} linha(s) de {nome_do_mes(origem)} para {nome_do_mes(destino)}."
+                 if n else "Nada novo para copiar: esses valores já estavam no mês.")
+    _telegram().editar(msg["chat"]["id"], msg["message_id"],
+                       f"{cabecalho}\n\n{plano}\n\nPara ajustar, escreva por exemplo: mercado variável 1300")
+    _telegram().responder_callback(cb["id"], "Copiado" if n else "Nada a copiar")
+
+
+def _tratar_manual_callback(cb: dict, data: str) -> None:
+    indice = manual.indice_do_callback(data)
+    if indice is None:
+        _telegram().responder_callback(cb["id"], "Ação inválida")
+        return
+    msg = cb["message"]
+    try:
+        _telegram().trocar_foto(msg["chat"]["id"], msg["message_id"], manual.ler_slide(indice), manual.botoes(indice))
+    except httpx.HTTPStatusError:
+        pass  # tocar no mesmo slide: o Telegram recusa edição sem mudança ("message is not modified")
+    _telegram().responder_callback(cb["id"])
+
+
 def _tratar_callback(cb: dict) -> None:
     usuario = _repo().usuario_por_telegram(cb["from"]["id"])
+    if usuario is not None and cb.get("data", "").startswith(f"{manual.PREFIXO_CALLBACK}:"):
+        _tratar_manual_callback(cb, cb["data"])
+        return
+    if usuario is not None and cb.get("data", "").startswith(f"{planejamento.PREFIXO_CALLBACK}:"):
+        _tratar_planejamento_callback(cb, usuario, cb["data"])
+        return
     acao, _, lanc_id = cb.get("data", "").partition(":")
     if usuario is None or acao not in ("ok", "x"):
         _telegram().responder_callback(cb["id"], "Ação inválida")
@@ -131,3 +203,19 @@ def _tratar_callback(cb: dict) -> None:
     marca = "✅" if acao == "ok" else "❌"
     msg = cb["message"]
     _telegram().editar(msg["chat"]["id"], msg["message_id"], f"{marca} {msg.get('text', '')}")
+
+
+@app.timer_trigger(schedule="0 0 11 1 * *", arg_name="timer", run_on_startup=False)  # dia 1, 11:00 UTC = 08:00 em Brasília
+def lembrete_mensal(timer: func.TimerRequest) -> None:
+    """Todo dia 1: convida cada usuário a planejar o mês novo (o bot só escreve para quem já falou com ele)."""
+    hoje = datetime.now(ZoneInfo(get_settings().timezone)).date()
+    mes = hoje.strftime("%Y-%m")
+    for usuario in _repo().listar_usuarios():
+        try:
+            _telegram().enviar(
+                usuario.telegram_id,
+                f"Começou {nome_extenso(mes)}! Que tal planejar o mês? Toque em /planejar: mostro o planejamento do mês "
+                "passado e você copia o que quiser.",
+            )
+        except Exception:
+            logging.exception("falha ao enviar o lembrete mensal para %s", usuario.userId)

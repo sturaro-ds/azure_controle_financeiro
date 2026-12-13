@@ -1,7 +1,7 @@
 """Testes do /resumo: interpretação do mês, imagem e legenda (sem Azure nem Telegram)."""
 from datetime import date
 
-from core.comandos import interpretar_mes, nome_do_mes, resumo_visual
+from core.comandos import interpretar_mes, nome_do_mes, nome_extenso, resumo_visual
 from core.grafico import gerar_png_despesas
 from core.models import Lancamento, Natureza, Orcamento, Status, Tipo
 from core.tools import calcular_resumo
@@ -18,6 +18,7 @@ def test_interpretar_mes():
     assert interpretar_mes("2026-13", HOJE) is None
     assert interpretar_mes("banana", HOJE) is None
     assert nome_do_mes("2026-12") == "dez/2026"
+    assert nome_extenso("2026-03") == "março de 2026"
 
 
 def _lanc(uid, valor, cat="Mercado", tipo=Tipo.DESPESA, mes="2026-12", nat=Natureza.VARIAVEL):
@@ -57,11 +58,17 @@ def test_resumo_visual_legenda_e_isolamento():
     repo.salvar_orcamento(_orc("a", "Mercado", 120000))
     png, texto = resumo_visual(repo, "a", "2026-12")
     assert png.startswith(PNG)
-    assert "Receitas: R$ 6.000,00" in texto
-    assert "Despesas: R$ 200,00 (planejado R$ 1.200,00)" in texto
-    assert "Saldo do mês: R$ 5.800,00" in texto
+    assert texto == "Resumo de dez/2026 · saldo do mês R$ 5.800,00"  # a imagem traz o resto
+    assert "999" not in texto
+
+
+def test_sem_despesas_a_legenda_completa_vai_em_texto():
+    repo = RepoFake()
+    repo.criar_lancamento(_lanc("a", 600000, "Salário", Tipo.RECEITA))
+    png, texto = resumo_visual(repo, "a", "2026-12")
+    assert png is None
+    assert "Receitas: R$ 6.000,00" in texto and "Despesas: R$ 0,00" in texto and "Saldo do mês: R$ 6.000,00" in texto
     assert "fixas: R$ 0,00 (planejado R$ 0,00)" in texto
-    assert "variáveis: R$ 200,00 (planejado R$ 1.200,00)" in texto
     assert "999" not in texto
 
 
@@ -70,16 +77,18 @@ def test_resumo_visual_mes_vazio():
     assert png is None and "out/2026" in texto
 
 
-def test_rotulo_com_dois_cifroes_nao_vira_formula():
-    from core.grafico import _txt
-    assert _txt("R$ 1.500,00 de R$ 1.000,00") == r"R\$ 1.500,00 de R\$ 1.000,00"
+def test_cartao_renderiza_valores_com_dois_cifroes_e_cabe_no_limite_do_telegram():
+    import struct
+    resumo = calcular_resumo([_lanc("a", 150000)], [_orc("a", "Mercado", 100000)])
+    png = gerar_png_despesas(resumo, "dezembro de 2026")
+    largura, altura = struct.unpack(">II", png[16:24])
+    assert largura == 720 and altura < 1280  # o Telegram reduz fotos com mais de 1280 px de lado
 
 
-def test_categoria_com_fixa_e_variavel_vira_duas_barras_rotuladas():
-    from core.grafico import _linhas_de_despesa
-    resumo = calcular_resumo(
-        [_lanc("a", 120000, "Transporte", nat=Natureza.FIXA), _lanc("a", 6000, "Transporte"), _lanc("a", 100, "Lazer")],
-        [_orc("a", "Transporte", 120000, nat=Natureza.FIXA)],
-    )
-    rotulos = {c["rotulo"] for c in _linhas_de_despesa(resumo)}
-    assert rotulos == {"Transporte (fixa)", "Transporte (variável)", "Lazer"}
+def test_fixa_no_valor_previsto_esta_em_dia_e_variavel_perto_do_limite_alerta():
+    from core.grafico import AZUL, LARANJA, VERDE, VERMELHO, _estado
+    assert _estado(100000, 100000, Natureza.FIXA)[1] == VERDE
+    assert _estado(100000, 50000, Natureza.FIXA)[1] == AZUL
+    assert _estado(100000, 90000, Natureza.VARIAVEL)[1] == LARANJA
+    assert _estado(100000, 30000, Natureza.VARIAVEL)[1] == AZUL
+    assert _estado(100000, 100001, Natureza.FIXA)[1] == VERMELHO
