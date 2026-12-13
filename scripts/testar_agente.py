@@ -29,7 +29,7 @@ from core.tools import Contexto  # noqa: E402
 def _mostrar_pendentes(ctx: Contexto, desde: int) -> None:
     for lanc in ctx.pendentes[desde:]:
         sinal = "-" if lanc.tipo == Tipo.DESPESA else "+"
-        print(f"  [pendente] {sinal}{formatar_brl(lanc.valor_centavos)} · {lanc.categoria} · "
+        print(f"  [pendente] {sinal}{formatar_brl(lanc.valor_centavos)} · {lanc.categoria} · {lanc.natureza.value} · "
               f"{lanc.descricao} · {lanc.data:%d/%m/%Y}")
 
 
@@ -61,6 +61,10 @@ def main() -> None:
     if usuario is None:
         sys.exit(f"Usuário com telegram_id {a.telegram_id} não cadastrado (scripts/cadastrar_usuario.py).")
 
+    # A conversa do Foundry fica ligada à identidade que a criou: este script usa uma conversa própria,
+    # só em memória, e nunca grava o conversation_id no Cosmos (senão derrubaria a conversa do bot em produção).
+    usuario.conversation_id = None
+    repo.salvar_usuario = lambda _usuario: None
     agente = Agente(settings, repo)
     ctx = Contexto(usuario=usuario, repo=repo)
 

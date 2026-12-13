@@ -8,7 +8,7 @@ from io import BytesIO
 from matplotlib.figure import Figure
 from matplotlib.patches import Patch
 
-from .models import Tipo, formatar_brl
+from .models import Natureza, Tipo, formatar_brl
 
 MAX_CATEGORIAS = 10
 
@@ -16,6 +16,8 @@ COR_PLANEJADO = "#d9dde3"  # cinza claro: o "teto" do orçamento
 COR_REALIZADO = "#2a6fdb"  # azul: gasto dentro do planejado
 COR_ESTOURO = "#d64545"  # vermelho: gasto acima do planejado
 COR_TEXTO = "#1f2933"
+
+NOME_NATUREZA = {Natureza.FIXA: "fixa", Natureza.VARIAVEL: "variável"}
 
 
 def _txt(texto: str) -> str:
@@ -28,11 +30,16 @@ def _linhas_de_despesa(resumo: dict) -> list[dict]:
         c for c in resumo["categorias"]
         if c["tipo"] == Tipo.DESPESA and (c["planejado_centavos"] > 0 or c["realizado_centavos"] > 0)
     ]
+    por_categoria: dict[str, int] = {}
+    for c in linhas:
+        por_categoria[c["categoria"]] = por_categoria.get(c["categoria"], 0) + 1
+    for c in linhas:
+        c["rotulo"] = c["categoria"] if por_categoria[c["categoria"]] == 1 else f"{c['categoria']} ({NOME_NATUREZA[c['natureza']]})"
     linhas.sort(key=lambda c: max(c["realizado_centavos"], c["planejado_centavos"]), reverse=True)
     if len(linhas) > MAX_CATEGORIAS:
         resto = linhas[MAX_CATEGORIAS - 1:]
         linhas = linhas[: MAX_CATEGORIAS - 1] + [{
-            "categoria": f"Outras ({len(resto)})",
+            "rotulo": f"Outras ({len(resto)})",
             "planejado_centavos": sum(c["planejado_centavos"] for c in resto),
             "realizado_centavos": sum(c["realizado_centavos"] for c in resto),
         }]
@@ -63,7 +70,7 @@ def gerar_png_despesas(resumo: dict, titulo: str) -> bytes | None:
         ax.text(max(plan, real) + maior * 0.02, i, _txt(rotulo), va="center", fontsize=8.5,
                 color=COR_ESTOURO if estourou else COR_TEXTO)
 
-    ax.set_yticks(range(n), [_txt(c["categoria"]) for c in linhas], fontsize=9.5, color=COR_TEXTO)
+    ax.set_yticks(range(n), [_txt(c["rotulo"]) for c in linhas], fontsize=9.5, color=COR_TEXTO)
     ax.invert_yaxis()
     ax.set_xlim(0, maior * 1.75)
     ax.set_xticks([])

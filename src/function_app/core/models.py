@@ -49,6 +49,7 @@ class Lancamento(BaseModel):
     data: date
     mes: str  # AAAA-MM
     categoria: str
+    natureza: Natureza = Natureza.VARIAVEL  # fixa = recorrente de valor previsível (aluguel, parcela, mensalidade)
     descricao: str
     origem: str = "texto"  # texto | foto
     status: Status = Status.PENDENTE
@@ -56,7 +57,10 @@ class Lancamento(BaseModel):
 
 
 class Orcamento(BaseModel):
-    """Container `budgets`: valor planejado por mês e categoria. id = '<mes>:<categoria>'."""
+    """Container `budgets`: valor planejado por mês, categoria e natureza. id = '<mes>:<categoria>:<natureza>'.
+
+    Uma categoria pode ter as duas linhas (ex.: Transporte fixa = parcela do carro; Transporte variável = Uber).
+    """
 
     id: str
     userId: str

@@ -18,7 +18,7 @@ import azure.functions as func
 from core.agent import Agente
 from core.comandos import USO, interpretar_mes, resumo_visual
 from core.config import get_settings
-from core.models import Status, Tipo, formatar_brl
+from core.models import Natureza, Status, Tipo, formatar_brl
 from core.repository import Repositorio
 from core.telegram import Telegram
 from core.tools import Contexto
@@ -88,7 +88,8 @@ def _tratar_mensagem(msg: dict) -> None:
     for lanc in ctx.pendentes:
         sinal = "-" if lanc.tipo == Tipo.DESPESA else "+"
         resumo = (
-            f"{sinal}{formatar_brl(lanc.valor_centavos)} · {lanc.categoria}\n"
+            f"{sinal}{formatar_brl(lanc.valor_centavos)} · {lanc.categoria} · "
+            f"{'fixa' if lanc.natureza == Natureza.FIXA else 'variável'}\n"
             f"{lanc.descricao} · {lanc.data.strftime('%d/%m/%Y')}"
         )
         botoes = [[

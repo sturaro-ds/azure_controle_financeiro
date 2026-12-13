@@ -34,13 +34,20 @@ def interpretar_mes(argumento: str, hoje: date) -> str | None:
 
 def _legenda(resumo: dict, mes: str) -> str:
     rec, desp = resumo["receitas"], resumo["despesas"]
+    fixas, variaveis = resumo["despesas_fixas"], resumo["despesas_variaveis"]
     saldo = rec["realizado"] - desp["realizado"]
-    return (
-        f"Resumo de {nome_do_mes(mes)}\n"
-        f"Receitas: {formatar_brl(rec['realizado'])} (planejado {formatar_brl(rec['planejado'])})\n"
-        f"Despesas: {formatar_brl(desp['realizado'])} (planejado {formatar_brl(desp['planejado'])})\n"
-        f"Saldo do mês: {formatar_brl(saldo)}"
-    )
+
+    def linha(rotulo: str, v: dict) -> str:
+        return f"{rotulo}: {formatar_brl(v['realizado'])} (planejado {formatar_brl(v['planejado'])})"
+
+    return "\n".join([
+        f"Resumo de {nome_do_mes(mes)}",
+        linha("Receitas", rec),
+        linha("Despesas", desp),
+        "  " + linha("fixas", fixas),
+        "  " + linha("variáveis", variaveis),
+        f"Saldo do mês: {formatar_brl(saldo)}",
+    ])
 
 
 def resumo_visual(repo, user_id: str, mes: str) -> tuple[bytes | None, str]:

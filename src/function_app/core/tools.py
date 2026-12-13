@@ -36,10 +36,15 @@ SCHEMAS: list[dict] = [
                 "valor": {"type": "number", "description": "Valor positivo em reais, ex.: 87.5"},
                 "data": {"type": "string", "description": "Data no formato AAAA-MM-DD"},
                 "categoria": {"type": "string", "description": "Uma das categorias de listar_categorias"},
+                "natureza": {
+                    "type": "string",
+                    "enum": ["fixa", "variavel"],
+                    "description": "fixa = recorrente todo mês com valor previsível (aluguel, parcela, mensalidade, assinatura); variavel = o resto",
+                },
                 "descricao": {"type": "string", "description": "Descrição curta, ex.: 'Mercado Extra'"},
                 "origem": {"type": "string", "enum": ["texto", "foto"]},
             },
-            "required": ["tipo", "valor", "data", "categoria", "descricao", "origem"],
+            "required": ["tipo", "valor", "data", "categoria", "natureza", "descricao", "origem"],
             "additionalProperties": False,
         },
     },
@@ -122,6 +127,7 @@ def _registrar(args: dict, ctx: Contexto) -> dict:
         data=data,
         mes=data.strftime("%Y-%m"),
         categoria=categoria,
+        natureza=Natureza(args["natureza"]),
         descricao=args["descricao"],
         origem=args["origem"],
         status=Status.PENDENTE,
@@ -136,7 +142,7 @@ def _definir_orcamento(args: dict, ctx: Contexto) -> dict:
     if categoria is None:
         return {"erro": "categoria inválida", "categorias_validas": ctx.usuario.categorias}
     orc = Orcamento(
-        id=f"{args['mes']}:{categoria}",
+        id=f"{args['mes']}:{categoria}:{args['natureza']}",
         userId=ctx.usuario.userId,
         mes=args["mes"],
         categoria=categoria,
@@ -145,34 +151,42 @@ def _definir_orcamento(args: dict, ctx: Contexto) -> dict:
         planejado_centavos=para_centavos(args["valor"]),
     )
     ctx.repo.salvar_orcamento(orc)
-    return {"status": "ok", "mes": orc.mes, "categoria": categoria, "planejado": formatar_brl(orc.planejado_centavos)}
+    return {
+        "status": "ok", "mes": orc.mes, "categoria": categoria, "natureza": orc.natureza.value,
+        "planejado": formatar_brl(orc.planejado_centavos),
+    }
 
 
 def calcular_resumo(lancamentos: list[Lancamento], orcamentos: list[Orcamento]) -> dict:
     """Planejado x realizado por categoria. Função pura: reaproveitada pela API do dashboard."""
     linhas: dict[tuple[str, str], dict] = {}
     for o in orcamentos:
-        linhas[(o.tipo, o.categoria)] = {
+        linhas[(o.tipo, o.categoria, o.natureza)] = {
             "tipo": o.tipo, "categoria": o.categoria, "natureza": o.natureza,
             "planejado_centavos": o.planejado_centavos, "realizado_centavos": 0,
         }
     for l in lancamentos:
         linha = linhas.setdefault(
-            (l.tipo, l.categoria),
-            {"tipo": l.tipo, "categoria": l.categoria, "natureza": None,
+            (l.tipo, l.categoria, l.natureza),
+            {"tipo": l.tipo, "categoria": l.categoria, "natureza": l.natureza,
              "planejado_centavos": 0, "realizado_centavos": 0},
         )
         linha["realizado_centavos"] += l.valor_centavos
-    itens = sorted(linhas.values(), key=lambda x: (x["tipo"], x["categoria"]))
+    itens = sorted(linhas.values(), key=lambda x: (x["tipo"], x["categoria"], x["natureza"]))
     for i in itens:
         i["saldo_centavos"] = i["planejado_centavos"] - i["realizado_centavos"]
 
-    def total(tipo: Tipo, campo: str) -> int:
-        return sum(i[campo] for i in itens if i["tipo"] == tipo)
+    def total(tipo: Tipo, campo: str, natureza: Natureza | None = None) -> int:
+        return sum(i[campo] for i in itens if i["tipo"] == tipo and (natureza is None or i["natureza"] == natureza))
+
+    def bloco(tipo: Tipo, natureza: Natureza | None = None) -> dict:
+        return {"planejado": total(tipo, "planejado_centavos", natureza), "realizado": total(tipo, "realizado_centavos", natureza)}
 
     return {
-        "receitas": {"planejado": total(Tipo.RECEITA, "planejado_centavos"), "realizado": total(Tipo.RECEITA, "realizado_centavos")},
-        "despesas": {"planejado": total(Tipo.DESPESA, "planejado_centavos"), "realizado": total(Tipo.DESPESA, "realizado_centavos")},
+        "receitas": bloco(Tipo.RECEITA),
+        "despesas": bloco(Tipo.DESPESA),
+        "despesas_fixas": bloco(Tipo.DESPESA, Natureza.FIXA),
+        "despesas_variaveis": bloco(Tipo.DESPESA, Natureza.VARIAVEL),
         "categorias": itens,
     }
 
@@ -187,6 +201,6 @@ def _resumo(args: dict, ctx: Contexto) -> dict:
     for c in resumo["categorias"]:
         for k in ("planejado", "realizado", "saldo"):
             c[k] = formatar_brl(c.pop(f"{k}_centavos"))
-    for bloco in ("receitas", "despesas"):
+    for bloco in ("receitas", "despesas", "despesas_fixas", "despesas_variaveis"):
         resumo[bloco] = {k: formatar_brl(v) for k, v in resumo[bloco].items()}
     return {"mes": mes, **resumo}

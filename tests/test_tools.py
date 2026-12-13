@@ -38,25 +38,49 @@ def test_centavos_e_formatacao():
 def test_registrar_cria_pendente_e_valida_categoria():
     repo, u = RepoFake(), _usuario("a")
     ctx = Contexto(usuario=u, repo=repo)
-    ok = executar_tool("registrar_lancamento", '{"tipo":"despesa","valor":87.5,"data":"2026-12-10","categoria":"mercado","descricao":"Extra","origem":"texto"}', ctx)
+    ok = executar_tool("registrar_lancamento", '{"tipo":"despesa","valor":87.5,"data":"2026-12-10","categoria":"mercado","natureza":"variavel","descricao":"Extra","origem":"texto"}', ctx)
     assert ok["status"] == "pendente_confirmacao"
     assert ctx.pendentes[0].categoria == "Mercado" and ctx.pendentes[0].status == Status.PENDENTE
-    erro = executar_tool("registrar_lancamento", '{"tipo":"despesa","valor":10,"data":"2026-12-10","categoria":"Viagem","descricao":"x","origem":"texto"}', ctx)
+    erro = executar_tool("registrar_lancamento", '{"tipo":"despesa","valor":10,"data":"2026-12-10","categoria":"Viagem","natureza":"variavel","descricao":"x","origem":"texto"}', ctx)
     assert erro["erro"] == "categoria inválida"
 
 
 def test_resumo_planejado_x_realizado():
-    orc = [Orcamento(id="2026-12:Mercado", userId="a", mes="2026-12", categoria="Mercado", natureza=Natureza.VARIAVEL, planejado_centavos=100000)]
+    orc = [Orcamento(id="2026-12:Mercado:variavel", userId="a", mes="2026-12", categoria="Mercado", natureza=Natureza.VARIAVEL, planejado_centavos=100000)]
     lanc = [Lancamento(userId="a", tipo=Tipo.DESPESA, valor_centavos=30000, data=date(2026, 12, 1), mes="2026-12", categoria="Mercado", descricao="x", status=Status.CONFIRMADO)]
     r = calcular_resumo(lanc, orc)
     assert r["despesas"] == {"planejado": 100000, "realizado": 30000}
     assert r["categorias"][0]["saldo_centavos"] == 70000
 
 
+def test_mesma_categoria_com_orcamentos_fixo_e_variavel():
+    def orc(nat, valor):
+        return Orcamento(id=f"2026-12:Transporte:{nat}", userId="a", mes="2026-12", categoria="Transporte",
+                         natureza=Natureza(nat), planejado_centavos=valor)
+
+    def lanc(nat, valor):
+        return Lancamento(userId="a", tipo=Tipo.DESPESA, valor_centavos=valor, data=date(2026, 12, 1), mes="2026-12",
+                          categoria="Transporte", natureza=Natureza(nat), descricao="x", status=Status.CONFIRMADO)
+
+    r = calcular_resumo([lanc("fixa", 120000), lanc("variavel", 60000)], [orc("fixa", 120000), orc("variavel", 40000)])
+    assert len(r["categorias"]) == 2  # duas linhas na mesma categoria, não uma só
+    assert r["despesas_fixas"] == {"planejado": 120000, "realizado": 120000}
+    assert r["despesas_variaveis"] == {"planejado": 40000, "realizado": 60000}
+    assert r["despesas"] == {"planejado": 160000, "realizado": 180000}
+
+
+def test_orcamentos_fixo_e_variavel_coexistem_no_repositorio():
+    repo, ctx = RepoFake(), Contexto(usuario=_usuario("a"), repo=RepoFake())
+    ctx.repo = repo
+    for nat, valor in (("fixa", 1200), ("variavel", 400)):
+        executar_tool("definir_orcamento", f'{{"mes":"2026-12","categoria":"Lazer","tipo":"despesa","natureza":"{nat}","valor":{valor}}}', ctx)
+    assert len(repo.orcamentos_do_mes("a", "2026-12")) == 2
+
+
 def test_usuario_nao_ve_dados_do_outro():
     repo = RepoFake()
     a, b = Contexto(usuario=_usuario("a"), repo=repo), Contexto(usuario=_usuario("b"), repo=repo)
-    executar_tool("registrar_lancamento", '{"tipo":"despesa","valor":50,"data":"2026-12-10","categoria":"Lazer","descricao":"cinema","origem":"texto"}', a)
+    executar_tool("registrar_lancamento", '{"tipo":"despesa","valor":50,"data":"2026-12-10","categoria":"Lazer","natureza":"variavel","descricao":"cinema","origem":"texto"}', a)
     a.pendentes[0].status = Status.CONFIRMADO
     resumo_b = executar_tool("consultar_resumo", '{"mes":"2026-12","categoria":null}', b)
     assert resumo_b["categorias"] == []

@@ -15,6 +15,7 @@ from zoneinfo import ZoneInfo
 
 from azure.ai.projects import AIProjectClient
 from azure.identity import DefaultAzureCredential
+from openai import BadRequestError
 
 from .config import Settings
 from .repository import Repositorio
@@ -39,6 +40,21 @@ class Agente:
             self._repo.salvar_usuario(ctx.usuario)
         return ctx.usuario.conversation_id
 
+    def _criar_resposta(self, ctx: Contexto, entrada: list[dict], primeira_chamada: bool):
+        """responses.create; se a conversa guardada não existe mais, começa outra (só na 1ª chamada da mensagem).
+
+        Acontece quando o conversation_id foi criado por outra identidade ou ficou inválido. Sem isso, o bot
+        ficaria mudo para o usuário até alguém zerar o campo no Cosmos. Perde-se só o histórico da conversa.
+        """
+        try:
+            return self._openai.responses.create(input=entrada, conversation=self._conversation_id(ctx))
+        except BadRequestError as exc:
+            if not primeira_chamada or "not found" not in str(exc) or "onversation" not in str(exc):
+                raise
+            logging.warning("conversa %s inexistente; criando nova", ctx.usuario.conversation_id)
+            ctx.usuario.conversation_id = None
+            return self._openai.responses.create(input=entrada, conversation=self._conversation_id(ctx))
+
     def processar(self, ctx: Contexto, texto: str | None, imagem: bytes | None = None) -> str:
         hoje = datetime.now(ZoneInfo(self._settings.timezone)).date().isoformat()
         conteudo: list[dict] = [{"type": "input_text", "text": f"[hoje: {hoje}] {texto or ''}".strip()}]
@@ -46,11 +62,10 @@ class Agente:
             b64 = base64.b64encode(imagem).decode()
             conteudo.append({"type": "input_image", "image_url": f"data:image/jpeg;base64,{b64}"})
 
-        conversa = self._conversation_id(ctx)
         entrada: list[dict] = [{"role": "user", "content": conteudo}]
 
-        for _ in range(MAX_ITERACOES):
-            resp = self._openai.responses.create(input=entrada, conversation=conversa)
+        for iteracao in range(MAX_ITERACOES):
+            resp = self._criar_resposta(ctx, entrada, primeira_chamada=iteracao == 0)
             chamadas = [item for item in resp.output if item.type == "function_call"]
             if not chamadas:
                 return resp.output_text

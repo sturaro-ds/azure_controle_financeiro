@@ -1,0 +1,68 @@
+"""Recuperação do agente quando a conversa guardada não existe mais (sem Azure)."""
+from types import SimpleNamespace
+
+import httpx
+import pytest
+from openai import BadRequestError
+
+from core.agent import Agente
+from core.config import Settings
+from core.models import Usuario
+from core.tools import Contexto
+
+
+def _erro_400(msg: str) -> BadRequestError:
+    req = httpx.Request("POST", "https://exemplo")
+    return BadRequestError(msg, response=httpx.Response(400, request=req), body=None)
+
+
+class RepoFake:
+    def __init__(self):
+        self.salvos = []
+
+    def salvar_usuario(self, u):
+        self.salvos.append(u.conversation_id)
+
+
+class OpenAIFake:
+    def __init__(self, erro: Exception | None):
+        self.erro, self.chamadas, self.criadas = erro, [], 0
+        self.conversations = SimpleNamespace(create=self._criar)
+        self.responses = SimpleNamespace(create=self._responder)
+
+    def _criar(self):
+        self.criadas += 1
+        return SimpleNamespace(id=f"nova{self.criadas}")
+
+    def _responder(self, input, conversation):
+        self.chamadas.append(conversation)
+        if self.erro and conversation == "velha":
+            raise self.erro
+        return SimpleNamespace(output=[], output_text="ok")
+
+
+def _agente(openai_fake):
+    a = Agente.__new__(Agente)
+    a._settings = Settings("", "", "", "agente", "", "orcamento", "America/Sao_Paulo")
+    a._repo, a._openai = RepoFake(), openai_fake
+    return a
+
+
+def _ctx(a):
+    u = Usuario(id="a", userId="a", nome="A", telegram_id=1, categorias=["Mercado"], conversation_id="velha")
+    return Contexto(usuario=u, repo=a._repo)
+
+
+def test_conversa_inexistente_cria_nova_e_responde():
+    fake = OpenAIFake(_erro_400("Conversation with id 'velha' not found."))
+    a = _agente(fake)
+    ctx = _ctx(a)
+    assert a.processar(ctx, "oi") == "ok"
+    assert fake.chamadas == ["velha", "nova1"] and ctx.usuario.conversation_id == "nova1"
+    assert a._repo.salvos == ["nova1"]  # a nova conversa foi gravada
+
+
+def test_outro_erro_400_nao_e_engolido():
+    a = _agente(OpenAIFake(_erro_400("Invalid schema for function")))
+    with pytest.raises(BadRequestError):
+        a.processar(_ctx(a), "oi")

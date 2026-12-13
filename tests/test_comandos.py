@@ -20,13 +20,13 @@ def test_interpretar_mes():
     assert nome_do_mes("2026-12") == "dez/2026"
 
 
-def _lanc(uid, valor, cat="Mercado", tipo=Tipo.DESPESA, mes="2026-12"):
+def _lanc(uid, valor, cat="Mercado", tipo=Tipo.DESPESA, mes="2026-12", nat=Natureza.VARIAVEL):
     return Lancamento(userId=uid, tipo=tipo, valor_centavos=valor, data=date(2026, 12, 1), mes=mes,
-                      categoria=cat, descricao="x", status=Status.CONFIRMADO)
+                      categoria=cat, natureza=nat, descricao="x", status=Status.CONFIRMADO)
 
 
-def _orc(uid, cat, valor, mes="2026-12"):
-    return Orcamento(id=f"{mes}:{cat}", userId=uid, mes=mes, categoria=cat, natureza=Natureza.VARIAVEL,
+def _orc(uid, cat, valor, mes="2026-12", nat=Natureza.VARIAVEL):
+    return Orcamento(id=f"{mes}:{cat}:{nat}", userId=uid, mes=mes, categoria=cat, natureza=nat,
                      planejado_centavos=valor)
 
 
@@ -60,6 +60,8 @@ def test_resumo_visual_legenda_e_isolamento():
     assert "Receitas: R$ 6.000,00" in texto
     assert "Despesas: R$ 200,00 (planejado R$ 1.200,00)" in texto
     assert "Saldo do mês: R$ 5.800,00" in texto
+    assert "fixas: R$ 0,00 (planejado R$ 0,00)" in texto
+    assert "variáveis: R$ 200,00 (planejado R$ 1.200,00)" in texto
     assert "999" not in texto
 
 
@@ -71,3 +73,13 @@ def test_resumo_visual_mes_vazio():
 def test_rotulo_com_dois_cifroes_nao_vira_formula():
     from core.grafico import _txt
     assert _txt("R$ 1.500,00 de R$ 1.000,00") == r"R\$ 1.500,00 de R\$ 1.000,00"
+
+
+def test_categoria_com_fixa_e_variavel_vira_duas_barras_rotuladas():
+    from core.grafico import _linhas_de_despesa
+    resumo = calcular_resumo(
+        [_lanc("a", 120000, "Transporte", nat=Natureza.FIXA), _lanc("a", 6000, "Transporte"), _lanc("a", 100, "Lazer")],
+        [_orc("a", "Transporte", 120000, nat=Natureza.FIXA)],
+    )
+    rotulos = {c["rotulo"] for c in _linhas_de_despesa(resumo)}
+    assert rotulos == {"Transporte (fixa)", "Transporte (variável)", "Lazer"}
