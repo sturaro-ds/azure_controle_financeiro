@@ -219,7 +219,11 @@ def _listar(args: dict, ctx: Contexto) -> dict:
 
 def _pedir_cancelamento(args: dict, ctx: Contexto) -> dict:
     # O userId vem do cadastro: só se acha lançamento da própria partição, então não há como cancelar o de outra pessoa.
-    lanc = ctx.repo.obter_lancamento(ctx.usuario.userId, args["lancamento_id"])
+    lid = args["lancamento_id"].strip()
+    lanc = ctx.repo.obter_lancamento(ctx.usuario.userId, lid)
+    if lanc is None and len(lid) >= 6:  # o modelo às vezes cita só o começo do id; vale se for único
+        achados = ctx.repo.lancamentos_confirmados_com_prefixo(ctx.usuario.userId, lid)
+        lanc = achados[0] if len(achados) == 1 else None
     if lanc is None or lanc.status != Status.CONFIRMADO:
         return {"erro": "lançamento não encontrado entre os confirmados; use listar_lancamentos para pegar o id"}
     if all(l.id != lanc.id for l in ctx.a_cancelar):

@@ -21,6 +21,9 @@ class RepoFake:
     def obter_lancamento(self, uid, lid):
         return self.lancamentos.get((uid, lid))
 
+    def lancamentos_confirmados_com_prefixo(self, uid, prefixo):
+        return [l for (u, i), l in self.lancamentos.items() if u == uid and i.startswith(prefixo) and l.status == Status.CONFIRMADO]
+
     def atualizar_status(self, uid, lid, status):
         l = self.lancamentos.get((uid, lid))
         if l:
@@ -131,3 +134,12 @@ def test_cancelar_lancamento_de_outro_usuario_ou_pendente_e_recusado():
     for lid in (do_outro.id, pend.id, "nao-existe"):
         assert "erro" in executar_tool("cancelar_lancamento", f'{{"lancamento_id":"{lid}"}}', ctx)
     assert ctx.a_cancelar == []
+
+
+def test_cancelar_aceita_o_comeco_do_id_quando_unico():
+    repo = RepoFake()
+    l = _confirmado(repo, "a", 8750, "Extra")
+    ctx = Contexto(usuario=_usuario("a"), repo=repo)
+    assert executar_tool("cancelar_lancamento", f'{{"lancamento_id":"{l.id[:8]}"}}', ctx)["status"] == "aguardando_confirmacao_do_usuario"
+    assert ctx.a_cancelar == [l]
+    assert "erro" in executar_tool("cancelar_lancamento", '{"lancamento_id":"abc"}', ctx)  # curto demais
