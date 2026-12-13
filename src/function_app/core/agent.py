@@ -57,7 +57,7 @@ class Agente:
 
     def processar(self, ctx: Contexto, texto: str | None, imagem: bytes | None = None) -> str:
         hoje = datetime.now(ZoneInfo(self._settings.timezone)).date().isoformat()
-        conteudo: list[dict] = [{"type": "input_text", "text": f"[hoje: {hoje}] {texto or ''}".strip()}]
+        conteudo: list[dict] = [{"type": "input_text", "text": f"[hoje: {hoje}] [usuário: {ctx.usuario.nome}] {texto or ''}".strip()}]
         if imagem:
             b64 = base64.b64encode(imagem).decode()
             conteudo.append({"type": "input_image", "image_url": f"data:image/jpeg;base64,{b64}"})

@@ -82,7 +82,7 @@ def test_cartao_renderiza_valores_com_dois_cifroes_e_cabe_no_limite_do_telegram(
     resumo = calcular_resumo([_lanc("a", 150000)], [_orc("a", "Mercado", 100000)])
     png = gerar_png_despesas(resumo, "dezembro de 2026")
     largura, altura = struct.unpack(">II", png[16:24])
-    assert largura == 720 and altura < 1280  # o Telegram reduz fotos com mais de 1280 px de lado
+    assert largura == 849 and altura < 1280  # o Telegram reduz fotos com mais de 1280 px de lado
 
 
 def test_fixa_no_valor_previsto_esta_em_dia_e_variavel_perto_do_limite_alerta():

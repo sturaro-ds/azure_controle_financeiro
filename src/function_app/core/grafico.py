@@ -21,8 +21,8 @@ from matplotlib.patches import FancyBboxPatch
 from .models import Natureza, Tipo, formatar_brl
 
 MAX_LINHAS = 7  # o Telegram reduz fotos acima de 1280 px de lado; 7 linhas cabem sem reduzir
-LARGURA = 390.0  # pontos
-DPI = 133  # 390 pt -> ~720 px de largura; com MAX_LINHAS a imagem fica abaixo de 1280 px de altura
+LARGURA = 460.0  # pontos; mais largo que 390 para o Telegram preencher o balão em vez de borrar as laterais
+DPI = 133  # 460 pt -> ~850 px de largura; com MAX_LINHAS a imagem fica abaixo de 1280 px de altura
 
 # Cores do iOS no modo escuro (valores de referência; a Apple avisa que podem mudar entre versões).
 FUNDO = "#1c1c1e"
@@ -109,7 +109,7 @@ def gerar_png_despesas(resumo: dict, titulo: str) -> bytes | None:
     if not linhas:
         return None
 
-    margem, topo_lista = 22.0, 214.0
+    margem, topo_lista = 26.0, 214.0
     passo_com_barra, passo_sem_barra = 64.0, 48.0
     altura = topo_lista + 24 + sum(passo_com_barra if c["planejado_centavos"] > 0 else passo_sem_barra for c in linhas) + 4
     fig = Figure(figsize=(LARGURA / 72, altura / 72), dpi=DPI, facecolor=FUNDO)
