@@ -6,3 +6,4 @@ azure-ai-projects>=2.11
 openai>=3.0
 httpx
 pydantic>=2.7
+matplotlib

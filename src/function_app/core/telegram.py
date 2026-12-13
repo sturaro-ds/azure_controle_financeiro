@@ -18,6 +18,16 @@ class Telegram:
         markup = {"inline_keyboard": botoes} if botoes else None
         return self._post("sendMessage", chat_id=chat_id, text=texto, reply_markup=markup)
 
+    def enviar_foto(self, chat_id: int, png: bytes, legenda: str | None = None) -> dict:
+        # sendPhoto com arquivo exige multipart (não JSON); a legenda aceita até 1024 caracteres.
+        resp = self._http.post(
+            "/sendPhoto",
+            data={"chat_id": chat_id, **({"caption": legenda} if legenda else {})},
+            files={"photo": ("resumo.png", png, "image/png")},
+        )
+        resp.raise_for_status()
+        return resp.json()["result"]
+
     def editar(self, chat_id: int, message_id: int, texto: str) -> dict:
         return self._post("editMessageText", chat_id=chat_id, message_id=message_id, text=texto)
 

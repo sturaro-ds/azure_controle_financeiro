@@ -1,0 +1,54 @@
+"""Comandos do bot tratados pelo código, sem passar pelo modelo (rápidos, grátis e sem risco de erro de conta).
+
+Hoje: /resumo [mês]  ->  imagem de planejado x realizado + legenda com os totais.
+"""
+import re
+from datetime import date
+
+from .grafico import gerar_png_despesas
+from .models import formatar_brl
+from .tools import calcular_resumo
+
+MESES = ["jan", "fev", "mar", "abr", "mai", "jun", "jul", "ago", "set", "out", "nov", "dez"]
+USO = "Use /resumo para o mês atual, ou /resumo 2026-11 (ou 11/2026) para outro mês."
+
+
+def nome_do_mes(mes: str) -> str:
+    ano, m = mes.split("-")
+    return f"{MESES[int(m) - 1]}/{ano}"
+
+
+def interpretar_mes(argumento: str, hoje: date) -> str | None:
+    """'' -> mês atual; 'AAAA-MM' ou 'MM/AAAA' -> esse mês; qualquer outra coisa -> None."""
+    arg = argumento.strip()
+    if not arg:
+        return hoje.strftime("%Y-%m")
+    if (m := re.fullmatch(r"(\d{4})-(\d{1,2})", arg)):
+        ano, mes = int(m[1]), int(m[2])
+    elif (m := re.fullmatch(r"(\d{1,2})/(\d{4})", arg)):
+        mes, ano = int(m[1]), int(m[2])
+    else:
+        return None
+    return f"{ano:04d}-{mes:02d}" if 1 <= mes <= 12 else None
+
+
+def _legenda(resumo: dict, mes: str) -> str:
+    rec, desp = resumo["receitas"], resumo["despesas"]
+    saldo = rec["realizado"] - desp["realizado"]
+    return (
+        f"Resumo de {nome_do_mes(mes)}\n"
+        f"Receitas: {formatar_brl(rec['realizado'])} (planejado {formatar_brl(rec['planejado'])})\n"
+        f"Despesas: {formatar_brl(desp['realizado'])} (planejado {formatar_brl(desp['planejado'])})\n"
+        f"Saldo do mês: {formatar_brl(saldo)}"
+    )
+
+
+def resumo_visual(repo, user_id: str, mes: str) -> tuple[bytes | None, str]:
+    """(imagem PNG ou None, texto). Só considera lançamentos confirmados, como a tool consultar_resumo."""
+    lancamentos = repo.lancamentos_do_mes(user_id, mes)
+    orcamentos = repo.orcamentos_do_mes(user_id, mes)
+    if not lancamentos and not orcamentos:
+        return None, f"Ainda não há lançamentos confirmados nem orçamento em {nome_do_mes(mes)}."
+    resumo = calcular_resumo(lancamentos, orcamentos)
+    png = gerar_png_despesas(resumo, f"Despesas · {nome_do_mes(mes)}")
+    return png, _legenda(resumo, mes)

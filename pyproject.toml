@@ -12,6 +12,7 @@ dependencies = [
     "openai>=3.0",
     "httpx",
     "pydantic>=2.7",
+    "matplotlib>=3.11.2",
 ]
 
 [dependency-groups]

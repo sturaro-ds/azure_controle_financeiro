@@ -9,11 +9,14 @@ Fase 2: se o tempo de resposta do agente incomodar, o webhook passa a só enfile
 """
 import hmac
 import logging
+from datetime import datetime
 from functools import lru_cache
+from zoneinfo import ZoneInfo
 
 import azure.functions as func
 
 from core.agent import Agente
+from core.comandos import USO, interpretar_mes, resumo_visual
 from core.config import get_settings
 from core.models import Status, Tipo, formatar_brl
 from core.repository import Repositorio
@@ -67,8 +70,13 @@ def _tratar_mensagem(msg: dict) -> None:
         _telegram().enviar(chat_id, f"Usuário não cadastrado. Seu id do Telegram é {telegram_id}.")
         return
 
+    comando, _, argumento = (msg.get("text") or "").strip().partition(" ")
+    if comando.split("@")[0] == "/resumo":  # "/resumo@nome_do_bot" também vale
+        _tratar_resumo(chat_id, usuario, argumento)
+        return
+
     texto = msg.get("text") or msg.get("caption")
-    imagem = _telegram().baixar_arquivo(msg["photo"][-1]["file_id"]) if msg.get("photo") else None
+    imagem =_telegram().baixar_arquivo(msg["photo"][-1]["file_id"]) if msg.get("photo") else None
     if not texto and not imagem:
         _telegram().enviar(chat_id, "Por enquanto entendo texto e foto.")
         return
@@ -88,6 +96,20 @@ def _tratar_mensagem(msg: dict) -> None:
             {"text": "Cancelar", "callback_data": f"x:{lanc.id}"},
         ]]
         _telegram().enviar(chat_id, resumo, botoes)
+
+
+def _tratar_resumo(chat_id: int, usuario, argumento: str) -> None:
+    """/resumo [mês]: tratado só pelo código (sem modelo). O userId vem do cadastro, nunca do texto."""
+    hoje = datetime.now(ZoneInfo(get_settings().timezone)).date()
+    mes = interpretar_mes(argumento, hoje)
+    if mes is None:
+        _telegram().enviar(chat_id, USO)
+        return
+    png, legenda = resumo_visual(_repo(), usuario.userId, mes)
+    if png is None:
+        _telegram().enviar(chat_id, legenda)
+    else:
+        _telegram().enviar_foto(chat_id, png, legenda)
 
 
 def _tratar_callback(cb: dict) -> None:
