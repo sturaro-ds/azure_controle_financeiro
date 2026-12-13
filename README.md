@@ -67,4 +67,7 @@ com `scripts/registrar_comandos.py` (instruções no cabeçalho do arquivo).
 - [x] Etapa 1: recursos criados pelo portal + modelo de dados
 - [x] Etapa 2: agente de captura no Telegram (texto e foto), `/resumo`, `/planejar`, `/manual`
 - [ ] Etapa 3: dashboard planejado × realizado (adiado para a fase 2; o cartão do `/resumo` cobre o essencial)
-- [ ] Etapa 4: mês de teste e avaliação (latência, foto de recibo, várias despesas numa frase)
+- [ ] Etapa 4: mês de teste e avaliação (plano completo em [`docs/plano-evals.md`](docs/plano-evals.md))
+  - [x] Foto de recibo e várias despesas numa frase testadas em produção; avisos de duplicidade, data e mês no cartão de confirmação
+  - [ ] Evals em `evals/`: ~40 casos de texto + fotos, 3 repetições, critérios por grupo, relatório por versão do agente
+  - [ ] Medir a latência (mediana e pior caso), com foto e sem
