@@ -1,13 +1,16 @@
 # Arquitetura
 
+> O diagrama completo, com cada recurso e o que ele faz, está no [README](../README.md#arquitetura).
+
 ```mermaid
 flowchart LR
-    TG["Telegram (bot)<br/>texto e foto"] -- webhook --> FN["Azure Functions<br/>(Flex Consumption, Python 3.13)"]
+    TG["Telegram (bot)<br/>texto, foto e botões"] -- webhook --> FN["Azure Functions<br/>(Flex Consumption, Python 3.13)"]
     FN <-- "Responses API<br/>tool calls" --> AG["Agente no Foundry<br/>(Prompt Agent + modelo mini)"]
-    FN -- "grava / consulta" --> DB[("Cosmos DB NoSQL<br/>free tier, PK /userId")]
-    SWA["Static Web Apps<br/>dashboard"] -- "API /resumo" --> FN
+    FN -- "grava / consulta" --> DB[("Cosmos DB NoSQL<br/>PK /userId")]
+    FN -- "cartão, botões, lembrete" --> TG
     FN -. logs/traces .-> AI["Application Insights"]
     FN -. segredos .-> KV["Key Vault"]
+    DASH["Dashboard web<br/>(fase 2, não construído)"] -. "API /resumo" .-> FN
 ```
 
 ## Fluxo de uma mensagem
