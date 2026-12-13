@@ -5,7 +5,7 @@ Cada execução gera uma nova versão do agente; a Function usa a mais recente p
 
 Uso:
     az login
-    export FOUNDRY_PROJECT_ENDPOINT=...  FOUNDRY_MODEL_DEPLOYMENT=gpt-4.1-mini
+    export FOUNDRY_PROJECT_ENDPOINT=...  FOUNDRY_MODEL_DEPLOYMENT=gpt-5-mini
     uv run python scripts/criar_agente.py
 """
 import os
