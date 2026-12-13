@@ -9,7 +9,7 @@ Azure AI Foundry, grava no Cosmos DB e mostra o planejado × realizado em um car
 | Você faz | O bot faz |
 | --- | --- |
 | Escreve `mercado 87,50` ou manda a foto da nota | O agente extrai valor, categoria, data e se é **fixa** ou **variável**; você confirma com um botão |
-| `/resumo [mês]` | Cartão em imagem: saldo do mês, receitas e despesas em blocos de fixas e variáveis, com uma barra por categoria (planejado × realizado) |
+| `/resumo [mês]` | Cartão em imagem: saldo atual e projeção até o fim do mês, receitas e despesas em blocos de fixas e variáveis, com uma barra por categoria (planejado × realizado) |
 | `/planejar [mês]` | Mostra o plano do mês e oferece copiar o anterior (tudo, só fixas ou do zero); lembrete no dia 1, às 8h |
 | `/manual` (ou `/start`) | Manual de uso em carrossel de imagens |
 | Pergunta `quanto gastei com mercado?` | O agente consulta o resumo e responde |

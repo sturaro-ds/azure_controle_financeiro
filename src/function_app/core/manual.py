@@ -79,6 +79,13 @@ SLIDES: list[dict] = [
         ("cat", "Outros", "só quando nada acima serve"),
         ("p", "Em dúvida entre duas, o bot escolhe a mais provável e diz qual escolheu."),
     ]},
+    {"kicker": "2 · CATEGORIAS", "titulo": "Crie as suas", "blocos": [
+        ("cmd", "/categorias", "mostra a sua lista"),
+        ("ex", "criar categoria Pets", "Nova categoria, vale para todos os meses"),
+        ("ex", "excluir categoria Presentes", "Cartão com Excluir e Manter"),
+        ("p", "O histórico não muda: lançamentos antigos mantêm o nome que tinham. Só não dá mais para lançar na categoria excluída."),
+        ("p", "“Outros” não pode ser excluída. Ao mudar as categorias, ajuste também o plano do mês."),
+    ]},
     {"kicker": "2 · LANÇAR", "titulo": "Foto da nota,\nconfirmação num toque", "blocos": [
         ("pt", "Envie a foto do recibo, com ou sem legenda. O bot lê valor, local e data."),
         ("pt", "Todo lançamento chega com os botões Confirmar e Cancelar."),
@@ -94,12 +101,13 @@ SLIDES: list[dict] = [
         ("p", "Nada é cancelado sem o seu toque no botão. Para corrigir um valor: cancele o antigo e lance o certo."),
     ]},
     {"kicker": "3 · CONFERIR", "titulo": "O mês em\num cartão", "blocos": [
-        ("p", "O /resumo mostra o saldo do mês em destaque e uma barra por categoria, do planejado ao realizado."),
+        ("p", "O /resumo mostra o saldo atual em destaque, a projeção até o fim do mês e uma barra por categoria."),
         ("cor", AZUL, "Azul", "dentro do planejado"),
         ("cor", LARANJA, "Laranja", "variável acima de 80%"),
         ("cor", VERMELHO, "Vermelho", "passou do planejado"),
         ("cor", VERDE, "Verde", "fixa no valor previsto"),
-        ("p", "Sem barra: categoria sem orçamento. Outro mês: /resumo 2026-11 ou /resumo 11/2026."),
+        ("p", "Projeção = saldo atual + o que falta entrar − o que falta sair do plano. Só aparece no mês atual e nos futuros."),
+        ("p", "Sem barra: categoria sem orçamento. Outro mês: /resumo 2026-11."),
     ]},
     {"kicker": "RESUMÃO", "titulo": "A rotina do mês\nem um minuto", "blocos": [
         ("cat", "Dia 1 · Planejar", "/planejar, copie o mês anterior e ajuste: “mercado variável 1300”"),
@@ -113,6 +121,7 @@ SLIDES: list[dict] = [
         ("cmd", "/manual", "este guia (também /start)"),
         ("cmd", "/planejar", "planejamento do mês"),
         ("cmd", "/resumo", "cartão do mês"),
+        ("cmd", "/categorias", "ver, criar ou excluir"),
         ("p", "Também dá para perguntar: “quanto gastei com mercado?” ou “quanto sobrou este mês?”."),
         ("p", "Esqueceu de confirmar? O lançamento fica pendente e não entra no resumo. Lançou errado? Peça: “cancela o mercado de 87,50”."),
         ("p", "Cada pessoa vê só os próprios dados. Não envie senhas nem o número completo do cartão."),

@@ -1,7 +1,7 @@
 """Testes do /resumo: interpretação do mês, imagem e legenda (sem Azure nem Telegram)."""
 from datetime import date
 
-from core.comandos import interpretar_mes, nome_do_mes, nome_extenso, resumo_visual
+from core.comandos import interpretar_mes, nome_do_mes, nome_extenso, projecao_visivel, resumo_visual
 from core.grafico import gerar_png_despesas
 from core.models import Lancamento, Natureza, Orcamento, Status, Tipo
 from core.tools import calcular_resumo
@@ -58,7 +58,7 @@ def test_resumo_visual_legenda_e_isolamento():
     repo.salvar_orcamento(_orc("a", "Mercado", 120000))
     png, texto = resumo_visual(repo, "a", "2026-12")
     assert png.startswith(PNG)
-    assert texto == "Resumo de dez/2026 · saldo do mês R$ 5.800,00"  # a imagem traz o resto
+    assert texto == "Resumo de dez/2026 · saldo atual R$ 5.800,00 · projeção até o fim do mês R$ 4.800,00"
     assert "999" not in texto
 
 
@@ -101,3 +101,50 @@ def test_cartao_pior_caso_com_dois_grupos_cabe_no_limite_do_telegram():
     orc = [_orc("a", f"C{i}", 2000 * (i + 1), nat=F if i % 2 else Natureza.VARIAVEL) for i in range(12)]
     png = gerar_png_despesas(calcular_resumo(lanc, orc), "dezembro de 2026", "Sturaro")
     assert struct.unpack(">II", png[16:24])[1] <= 1280
+
+
+def _dezembro_do_claudio():
+    """Números reais do Claudio em 13/12/2026 (valores em centavos), usados para validar a regra da projeção."""
+    F, V = Natureza.FIXA, Natureza.VARIAVEL
+    lanc = [
+        _lanc("a", 194458, "Moradia", nat=F), _lanc("a", 50592, "Moradia", nat=F),
+        _lanc("a", 69182, "Transporte", nat=F), _lanc("a", 25000, "Transporte", nat=F),
+        _lanc("a", 80000, "Transporte", nat=V), _lanc("a", 5000, "Transporte", nat=V),
+        _lanc("a", 668229, "Outras receitas", Tipo.RECEITA, nat=V),
+    ]
+    orc = [
+        Orcamento(id="r", userId="a", mes="2026-12", categoria="Salário", tipo=Tipo.RECEITA, natureza=F, planejado_centavos=1700754),
+        _orc("a", "Mercado", 150000, nat=V), _orc("a", "Compras", 50000, nat=V),
+        _orc("a", "Alimentação fora", 40000, nat=V), _orc("a", "Lazer", 20000, nat=V), _orc("a", "Presentes", 50000, nat=V),
+        _orc("a", "Saúde", 5000, nat=V), _orc("a", "Contas da casa", 15000, nat=V),
+        _orc("a", "Assinaturas", 35000, nat=F), _orc("a", "Contas da casa", 17362, nat=F), _orc("a", "Educação", 24708, nat=F),
+    ]
+    return calcular_resumo(lanc, orc)
+
+
+def test_projecao_com_os_numeros_do_claudio():
+    p = _dezembro_do_claudio()["projecao"]
+    assert p == {"saldo_atual": 243997, "falta_entrar": 1700754, "falta_sair": 407070, "saldo_projetado": 1537681}
+    assert p["saldo_projetado"] == p["saldo_atual"] + p["falta_entrar"] - p["falta_sair"]
+
+
+def test_projecao_linha_estourada_nao_devolve_saldo_e_sem_plano_conta_so_o_realizado():
+    r = calcular_resumo([_lanc("a", 150000), _lanc("a", 7000, "Lazer")], [_orc("a", "Mercado", 100000)])
+    assert r["projecao"]["falta_sair"] == 0  # Mercado passou do plano (falta 0, não -500); Lazer não tem plano
+    assert r["projecao"]["saldo_projetado"] == -157000
+
+
+def test_projecao_so_aparece_no_mes_atual_ou_futuro_e_se_falta_algo():
+    r = _dezembro_do_claudio()
+    assert projecao_visivel(r, "2026-12", HOJE) is not None
+    assert projecao_visivel(r, "2026-12", date(2027, 1, 2)) is None  # mês passado: o real já é o final
+    assert projecao_visivel(r, "2027-01", HOJE) is not None
+    fechado = calcular_resumo([_lanc("a", 100000)], [_orc("a", "Mercado", 100000)])
+    assert projecao_visivel(fechado, "2026-12", HOJE) is None  # nada falta: seria igual ao saldo atual
+
+
+def test_cartao_com_projecao_gera_imagem_dentro_do_limite_do_telegram():
+    import struct
+    png = gerar_png_despesas(_dezembro_do_claudio(), "dezembro de 2026", "Sturaro", _dezembro_do_claudio()["projecao"])
+    largura, altura = struct.unpack(">II", png[16:24])
+    assert png.startswith(PNG) and altura <= 1280

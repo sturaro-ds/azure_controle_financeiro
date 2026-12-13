@@ -18,6 +18,9 @@ class RepoFake:
     def salvar_orcamento(self, o):
         self.orcamentos[(o.userId, o.id)] = o
 
+    def salvar_usuario(self, u):
+        self.usuario_salvo = u
+
     def obter_lancamento(self, uid, lid):
         return self.lancamentos.get((uid, lid))
 
@@ -143,3 +146,22 @@ def test_cancelar_aceita_o_comeco_do_id_quando_unico():
     assert executar_tool("cancelar_lancamento", f'{{"lancamento_id":"{l.id[:8]}"}}', ctx)["status"] == "aguardando_confirmacao_do_usuario"
     assert ctx.a_cancelar == [l]
     assert "erro" in executar_tool("cancelar_lancamento", '{"lancamento_id":"abc"}', ctx)  # curto demais
+
+
+def test_adicionar_categoria_valida_duplicada_e_nome_ruim():
+    repo, u = RepoFake(), _usuario("a")
+    ctx = Contexto(usuario=u, repo=repo)
+    assert executar_tool("adicionar_categoria", '{"nome":"  Pets  "}', ctx)["criada"] == "Pets"
+    assert "Pets" in u.categorias and repo.usuario_salvo is u
+    for nome in ("pets", "", "a:b", "x" * 26):
+        assert "erro" in executar_tool("adicionar_categoria", f'{{"nome":"{nome}"}}', ctx)
+
+
+def test_remover_categoria_so_prepara_o_cartao_e_protege_outros():
+    u = _usuario("a")
+    u.categorias += ["Outros", "Pets"]
+    ctx = Contexto(usuario=u, repo=RepoFake())
+    r = executar_tool("remover_categoria", '{"nome":"pets"}', ctx)
+    assert r["status"] == "aguardando_confirmacao_do_usuario" and ctx.a_remover == ["Pets"] and "Pets" in u.categorias
+    assert "erro" in executar_tool("remover_categoria", '{"nome":"Outros"}', ctx)
+    assert "erro" in executar_tool("remover_categoria", '{"nome":"Inexistente"}', ctx)

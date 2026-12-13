@@ -121,7 +121,7 @@ def _barra(ax, x: float, y: float, largura: float, altura: float, cor: str) -> N
     ))
 
 
-def gerar_png_despesas(resumo: dict, titulo: str, nome: str = "") -> bytes | None:
+def gerar_png_despesas(resumo: dict, titulo: str, nome: str = "", projecao: dict | None = None) -> bytes | None:
     """Cartão do mês. Devolve None quando não há despesas (planejadas ou realizadas) para listar."""
     linhas = _linhas_de_despesa(resumo)
     if not linhas:
@@ -131,7 +131,8 @@ def gerar_png_despesas(resumo: dict, titulo: str, nome: str = "") -> bytes | Non
     grupos = [(nat, cs) for nat, cs in grupos if cs]
     margem = 26.0
     passo_com_barra, passo_sem_barra, passo_grupo = 54.0, 40.0, 34.0
-    topo_resumo = 158.0  # linhas Receitas / Despesas
+    extra = 36.0 if projecao else 0.0  # espaço da linha "Projeção até o fim do mês" e da sua legenda
+    topo_resumo = 158.0 + extra  # linhas Receitas / Despesas
     altura = (topo_resumo + 24 + (28 if len(grupos) > 1 else 0) + passo_grupo * len(grupos) + 10 * len(grupos)
               + sum(passo_com_barra if c["planejado_centavos"] > 0 else passo_sem_barra for c in linhas) + 14)
     fig = Figure(figsize=(LARGURA / 72, altura / 72), dpi=DPI, facecolor=FUNDO)
@@ -171,8 +172,15 @@ def gerar_png_despesas(resumo: dict, titulo: str, nome: str = "") -> bytes | Non
             t.set_x(LARGURA - margem - largura_pt / 2)
     sinal = "-" if saldo < 0 else ""
     texto(margem, 96, f"{sinal}{brl_curto(abs(saldo))}", 46, VERMELHO if saldo < 0 else TEXTO, forte=True)
-    texto(margem, 119, "saldo do mês (receitas − despesas)", 12.5, TEXTO_SECUNDARIO)
-    ax.plot([margem, LARGURA - margem], [138, 138], color=LINHA, linewidth=0.6)
+    texto(margem, 119, "saldo atual (receitas − despesas realizadas)", 12.5, TEXTO_SECUNDARIO)
+    if projecao:
+        proj = projecao["saldo_projetado"]
+        texto(margem, 145, "Projeção até o fim do mês", 14, TEXTO_SECUNDARIO, forte=True)
+        texto(LARGURA - margem, 145, f"{'-' if proj < 0 else ''}{brl_curto(abs(proj))}", 18,
+              VERMELHO if proj < 0 else TEXTO, forte=True, alinhar="right")
+        texto(margem, 162, f"falta entrar {brl_curto(projecao['falta_entrar'])} · falta sair {brl_curto(projecao['falta_sair'])}",
+              11.5, TEXTO_SECUNDARIO)
+    ax.plot([margem, LARGURA - margem], [138 + extra, 138 + extra], color=LINHA, linewidth=0.6)
 
     # --- totais: receitas e despesas no mesmo formato "realizado de plano"
     y = topo_resumo

@@ -18,7 +18,7 @@ import httpx
 
 from core.agent import Agente
 from core.avisos import texto_cancelamento, texto_confirmacao
-from core import manual, planejamento
+from core import categorias, manual, planejamento
 from core.comandos import USO, interpretar_mes, nome_do_mes, nome_extenso, resumo_visual
 from core.config import get_settings
 from core.models import Status
@@ -81,6 +81,9 @@ def _tratar_mensagem(msg: dict) -> None:
     if nome_do_comando == "/planejar":
         _tratar_planejar(chat_id, usuario, argumento)
         return
+    if nome_do_comando == "/categorias":
+        _telegram().enviar(chat_id, categorias.texto_lista(usuario.categorias))
+        return
     if nome_do_comando in ("/manual", "/start", "/ajuda"):
         _telegram().enviar_foto(chat_id, manual.ler_slide(0), botoes=manual.botoes(0))
         return
@@ -103,6 +106,14 @@ def _tratar_mensagem(msg: dict) -> None:
         ]]
         _telegram().enviar(chat_id, resumo, botoes)
 
+    for nome in ctx.a_remover:
+        botoes = [[
+            {"text": "Excluir categoria", "callback_data": f"rc:{categorias.chave(nome)}"},
+            {"text": "Manter", "callback_data": f"kc:{categorias.chave(nome)}"},
+        ]]
+        _telegram().enviar(chat_id, f"Excluir a categoria {nome}?\nLançamentos antigos continuam com esse nome; "
+                                    "só não dá mais para lançar nela.", botoes)
+
     for lanc in ctx.a_cancelar:
         botoes = [[
             {"text": "Cancelar lançamento", "callback_data": f"del:{lanc.id}"},
@@ -118,7 +129,7 @@ def _tratar_resumo(chat_id: int, usuario, argumento: str) -> None:
     if mes is None:
         _telegram().enviar(chat_id, USO)
         return
-    png, legenda = resumo_visual(_repo(), usuario.userId, mes, usuario.nome)
+    png, legenda = resumo_visual(_repo(), usuario.userId, mes, usuario.nome, hoje)
     if png is None:
         _telegram().enviar(chat_id, legenda)
     else:
@@ -191,6 +202,9 @@ def _tratar_callback(cb: dict) -> None:
         _tratar_planejamento_callback(cb, usuario, cb["data"])
         return
     acao, _, lanc_id = cb.get("data", "").partition(":")
+    if usuario is not None and acao in ("rc", "kc"):
+        _tratar_categoria_callback(cb, usuario, acao, lanc_id)
+        return
     if usuario is None or acao not in ("ok", "x", "del", "keep"):
         _telegram().responder_callback(cb["id"], "Ação inválida")
         return
@@ -209,6 +223,23 @@ def _tratar_callback(cb: dict) -> None:
     marca = "✅" if acao == "ok" else "❌"
     msg = cb["message"]
     _telegram().editar(msg["chat"]["id"], msg["message_id"], f"{marca} {msg.get('text', '')}")
+
+
+def _tratar_categoria_callback(cb: dict, usuario, acao: str, valor: str) -> None:
+    """Botões do cartão de exclusão de categoria. A categoria é achada na lista do próprio usuário pela chave."""
+    msg = cb["message"]
+    nome = categorias.achar_por_chave(usuario.categorias, valor)
+    if nome is None or nome == categorias.PROTEGIDA:
+        _telegram().responder_callback(cb["id"], "Categoria não encontrada")
+        return
+    if acao == "kc":
+        _telegram().responder_callback(cb["id"], "Mantida")
+        _telegram().editar(msg["chat"]["id"], msg["message_id"], f"↩️ Categoria {nome} mantida")
+        return
+    usuario.categorias.remove(nome)
+    _repo().salvar_usuario(usuario)
+    _telegram().responder_callback(cb["id"], "Excluída")
+    _telegram().editar(msg["chat"]["id"], msg["message_id"], f"🗑️ Categoria {nome} excluída")
 
 
 def _tratar_cancelamento_callback(cb: dict, usuario, acao: str, lanc_id: str) -> None:

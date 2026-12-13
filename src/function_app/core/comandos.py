@@ -39,10 +39,21 @@ def interpretar_mes(argumento: str, hoje: date) -> str | None:
     return f"{ano:04d}-{mes:02d}" if 1 <= mes <= 12 else None
 
 
-def _legenda_curta(resumo: dict, mes: str) -> str:
+def projecao_visivel(resumo: dict, mes: str, hoje: date | None) -> dict | None:
+    """A projeção só faz sentido no mês atual ou em meses futuros, e quando ainda falta algo do plano."""
+    p = resumo["projecao"]
+    if hoje is not None and mes < hoje.strftime("%Y-%m"):
+        return None
+    return p if p["falta_entrar"] or p["falta_sair"] else None
+
+
+def _legenda_curta(resumo: dict, mes: str, projecao: dict | None = None) -> str:
     """Legenda da imagem (a imagem já traz os detalhes; este texto serve a leitores de tela e a quem copia)."""
     saldo = resumo["receitas"]["realizado"] - resumo["despesas"]["realizado"]
-    return f"Resumo de {nome_do_mes(mes)} · saldo do mês {formatar_brl(saldo)}"
+    texto = f"Resumo de {nome_do_mes(mes)} · saldo atual {formatar_brl(saldo)}"
+    if projecao:
+        texto += f" · projeção até o fim do mês {formatar_brl(projecao['saldo_projetado'])}"
+    return texto
 
 
 def _legenda(resumo: dict, mes: str) -> str:
@@ -63,12 +74,13 @@ def _legenda(resumo: dict, mes: str) -> str:
     ])
 
 
-def resumo_visual(repo, user_id: str, mes: str, nome: str = "") -> tuple[bytes | None, str]:
+def resumo_visual(repo, user_id: str, mes: str, nome: str = "", hoje: date | None = None) -> tuple[bytes | None, str]:
     """(imagem PNG ou None, texto). Só considera lançamentos confirmados, como a tool consultar_resumo."""
     lancamentos = repo.lancamentos_do_mes(user_id, mes)
     orcamentos = repo.orcamentos_do_mes(user_id, mes)
     if not lancamentos and not orcamentos:
         return None, f"Ainda não há lançamentos confirmados nem orçamento em {nome_do_mes(mes)}."
     resumo = calcular_resumo(lancamentos, orcamentos)
-    png = gerar_png_despesas(resumo, nome_extenso(mes), nome)
-    return png, (_legenda_curta(resumo, mes) if png else _legenda(resumo, mes))
+    projecao = projecao_visivel(resumo, mes, hoje)
+    png = gerar_png_despesas(resumo, nome_extenso(mes), nome, projecao)
+    return png, (_legenda_curta(resumo, mes, projecao) if png else _legenda(resumo, mes))

@@ -10,6 +10,7 @@ import json
 from dataclasses import dataclass, field
 from datetime import date
 
+from . import categorias as cats
 from .avisos import avisos_do_lancamento
 from .models import (
     Lancamento,
@@ -108,6 +109,29 @@ SCHEMAS: list[dict] = [
         },
     },
     {
+        "name": "adicionar_categoria",
+        "description": "Cria uma categoria nova na lista do usuário (vale de agora em diante, em todos os meses).",
+        "parameters": {
+            "type": "object",
+            "properties": {"nome": {"type": "string", "description": "Nome curto, ex.: Pets"}},
+            "required": ["nome"],
+            "additionalProperties": False,
+        },
+    },
+    {
+        "name": "remover_categoria",
+        "description": (
+            "Pede a exclusão de UMA categoria da lista. Nada é excluído agora: o usuário recebe um cartão com botões "
+            "e só o clique exclui. O histórico de lançamentos não muda."
+        ),
+        "parameters": {
+            "type": "object",
+            "properties": {"nome": {"type": "string", "description": "Nome de uma categoria de listar_categorias"}},
+            "required": ["nome"],
+            "additionalProperties": False,
+        },
+    },
+    {
         "name": "listar_categorias",
         "description": "Lista as categorias válidas do usuário.",
         "parameters": {"type": "object", "properties": {}, "required": [], "additionalProperties": False},
@@ -122,6 +146,7 @@ class Contexto:
     pendentes: list[Lancamento] = field(default_factory=list)  # para os botões de confirmação
     hoje: date | None = None  # data local do usuário (a Function passa a do fuso configurado)
     avisos: dict[str, list[str]] = field(default_factory=dict)  # id do lançamento -> avisos do cartão
+    a_remover: list[str] = field(default_factory=list)  # categorias com cartão "excluir / manter"
     a_cancelar: list[Lancamento] = field(default_factory=list)  # cartões "apagar / manter" para o usuário decidir
 
 
@@ -139,6 +164,10 @@ def executar_tool(nome: str, argumentos: str, ctx: Contexto) -> dict:
                 return _listar(args, ctx)
             case "cancelar_lancamento":
                 return _pedir_cancelamento(args, ctx)
+            case "adicionar_categoria":
+                return _adicionar_categoria(args, ctx)
+            case "remover_categoria":
+                return _pedir_remocao_categoria(args, ctx)
             case "listar_categorias":
                 return {"categorias": ctx.usuario.categorias}
             case _:
@@ -197,6 +226,28 @@ def _definir_orcamento(args: dict, ctx: Contexto) -> dict:
     }
 
 
+def _adicionar_categoria(args: dict, ctx: Contexto) -> dict:
+    nome, motivo = cats.validar_nome(args["nome"])
+    if nome is None:
+        return {"erro": f"nome inválido: {motivo}"}
+    if cats.achar(ctx.usuario.categorias, nome):
+        return {"erro": "essa categoria já existe", "categorias": ctx.usuario.categorias}
+    ctx.usuario.categorias.append(nome)
+    ctx.repo.salvar_usuario(ctx.usuario)
+    return {"status": "ok", "criada": nome, "categorias": ctx.usuario.categorias}
+
+
+def _pedir_remocao_categoria(args: dict, ctx: Contexto) -> dict:
+    nome = cats.achar(ctx.usuario.categorias, args["nome"])
+    if nome is None:
+        return {"erro": "categoria não encontrada", "categorias": ctx.usuario.categorias}
+    if nome == cats.PROTEGIDA:
+        return {"erro": f"'{cats.PROTEGIDA}' não pode ser excluída: é onde cai o que não tem categoria"}
+    if nome not in ctx.a_remover:
+        ctx.a_remover.append(nome)
+    return {"status": "aguardando_confirmacao_do_usuario", "observacao": "Nada foi excluído ainda: o usuário decide pelos botões."}
+
+
 LIMITE_LISTAGEM = 40
 
 
@@ -231,6 +282,23 @@ def _pedir_cancelamento(args: dict, ctx: Contexto) -> dict:
     return {"status": "aguardando_confirmacao_do_usuario", "observacao": "Nada foi apagado ainda: o usuário decide pelos botões."}
 
 
+def calcular_projecao(itens: list[dict]) -> dict:
+    """Saldo atual + o que ainda falta entrar - o que ainda falta sair (centavos).
+
+    "Falta" de uma linha (categoria + natureza) = max(planejado - realizado, 0): linha que passou do plano não devolve
+    saldo, e linha sem plano não tem falta nenhuma (conta só o realizado).
+    """
+    def falta(tipo: Tipo) -> int:
+        return sum(max(i["planejado_centavos"] - i["realizado_centavos"], 0) for i in itens if i["tipo"] == tipo)
+
+    def real(tipo: Tipo) -> int:
+        return sum(i["realizado_centavos"] for i in itens if i["tipo"] == tipo)
+
+    entrar, sair = falta(Tipo.RECEITA), falta(Tipo.DESPESA)
+    atual = real(Tipo.RECEITA) - real(Tipo.DESPESA)
+    return {"saldo_atual": atual, "falta_entrar": entrar, "falta_sair": sair, "saldo_projetado": atual + entrar - sair}
+
+
 def calcular_resumo(lancamentos: list[Lancamento], orcamentos: list[Orcamento]) -> dict:
     """Planejado x realizado por categoria. Função pura: reaproveitada pela API do dashboard."""
     linhas: dict[tuple[str, str], dict] = {}
@@ -257,6 +325,7 @@ def calcular_resumo(lancamentos: list[Lancamento], orcamentos: list[Orcamento]) 
         return {"planejado": total(tipo, "planejado_centavos", natureza), "realizado": total(tipo, "realizado_centavos", natureza)}
 
     return {
+        "projecao": calcular_projecao(itens),
         "receitas": bloco(Tipo.RECEITA),
         "despesas": bloco(Tipo.DESPESA),
         "despesas_fixas": bloco(Tipo.DESPESA, Natureza.FIXA),
@@ -277,4 +346,5 @@ def _resumo(args: dict, ctx: Contexto) -> dict:
             c[k] = formatar_brl(c.pop(f"{k}_centavos"))
     for bloco in ("receitas", "despesas", "despesas_fixas", "despesas_variaveis"):
         resumo[bloco] = {k: formatar_brl(v) for k, v in resumo[bloco].items()}
+    resumo["projecao"] = {k: formatar_brl(v) for k, v in resumo["projecao"].items()}
     return {"mes": mes, **resumo}

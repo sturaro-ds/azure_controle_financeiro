@@ -17,6 +17,7 @@ Este manual explica como usar o bot no Telegram. No próprio bot, o comando `/ma
 | `/resumo 2026-11` ou `/resumo 11/2026` | O mesmo cartão para outro mês. |
 | `/planejar` | Planejamento do mês: mostra o plano e, se o mês estiver vazio, oferece copiar o do mês anterior. |
 | `/planejar 2027-01` | O mesmo para outro mês. |
+| `/categorias` | Mostra a sua lista de categorias e como criar ou excluir. |
 
 Tudo o que não é comando é conversa livre com o agente (seções 3, 4 e 7).
 
@@ -81,13 +82,24 @@ Cada lançamento tem a sua natureza; a mesma categoria pode ter as duas (Transpo
 **Receitas:** Salário, Outras receitas.
 **Despesas:** Moradia, Contas da casa (luz, gás, internet, telefone), Mercado, Alimentação fora, Transporte, Saúde, Educação, Lazer, Assinaturas, Compras, Presentes, Outros.
 
-Para ver a lista a qualquer momento, pergunte: `quais são as categorias?`
+Para ver a lista a qualquer momento, envie `/categorias` ou pergunte: `quais são as categorias?`
+
+**Criar e excluir categorias** (a lista é sua e vale para todos os meses):
+
+- `criar categoria Pets` cria na hora (até 25 caracteres, sem dois-pontos).
+- `excluir categoria Presentes` mostra um cartão com **Excluir categoria** e **Manter**; só o toque exclui. **Outros** não pode ser excluída.
+- O histórico não muda: lançamentos e planos antigos mantêm o nome que tinham. Ao copiar um plano antigo com `/planejar`, linhas de categorias excluídas vêm junto; ajuste o plano depois.
 
 ## 5. Conferir o mês (`/resumo`)
 
 O cartão mostra:
 
-- **Saldo do mês** em destaque (receitas − despesas realizadas), em vermelho se negativo.
+- **Saldo atual** em destaque (receitas − despesas realizadas), em vermelho se negativo.
+- **Projeção até o fim do mês**, logo abaixo: saldo atual + o que ainda falta entrar − o que ainda falta sair do plano. O cartão mostra os dois valores que entram na conta ("falta entrar" e "falta sair").
+  - O "falta" de cada linha do plano (categoria + natureza) é o planejado menos o realizado, nunca negativo: uma linha que passou do plano não devolve saldo.
+  - Linhas sem plano contam só o que já foi lançado.
+  - Assume que as receitas planejadas vão chegar. Sem plano preenchido, a projeção fica igual ao saldo atual (e some do cartão).
+  - Só aparece no mês atual e nos futuros; em meses passados vale o saldo atual.
 - Receitas realizadas e o plano, e o total de fixas e variáveis.
 - **Uma barra por categoria** (as 7 maiores; o resto vira "Outras"):
 

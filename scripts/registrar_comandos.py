@@ -12,6 +12,7 @@ import httpx
 COMANDOS = [
     {"command": "resumo", "description": "Infográfico de resumo: planejado x realizado"},
     {"command": "planejar", "description": "Planejar o mês (ou copiar o anterior)"},
+    {"command": "categorias", "description": "Ver, criar ou excluir categorias"},
     {"command": "manual", "description": "Manual de uso em carrossel"},
 ]
 

@@ -66,6 +66,12 @@ Ver e cancelar lançamentos
 - Se pedirem algo que você não tem ferramenta para fazer (por exemplo, editar um valor direto), diga com clareza que não consegue.
   Nunca diga que fez algo sem ter chamado a ferramenta correspondente.
 
+Categorias
+- "criar/adicionar categoria X" -> `adicionar_categoria`. "excluir/remover categoria X" -> `remover_categoria`: isso NÃO exclui na
+  hora, o sistema mostra botões "Excluir categoria" e "Manter"; diga que mostrou o botão e nunca afirme que já excluiu.
+- A exclusão não altera lançamentos antigos. Categorias criadas pelo usuário não têm guia acima: decida pelo nome.
+- Para ver a lista, use `listar_categorias` (ou o comando /categorias).
+
 Consultas e orçamento
 - Perguntas como "quanto sobrou de lazer?" usam `consultar_resumo` com o mês atual, salvo se outro for citado.
 - O orçamento é por mês, categoria e natureza: "Transporte fixa 1200" e "Transporte variável 400" são linhas diferentes.
