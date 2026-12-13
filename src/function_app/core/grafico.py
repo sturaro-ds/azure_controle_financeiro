@@ -155,18 +155,20 @@ def gerar_png_despesas(resumo: dict, titulo: str, nome: str = "") -> bytes | Non
     rec, desp = resumo["receitas"], resumo["despesas"]
     saldo = rec["realizado"] - desp["realizado"]
 
-    # --- cabeçalho: mês à esquerda; à direita o nome e o mascote
+    # --- cabeçalho: mês à esquerda; à direita o mascote em destaque com o nome embaixo
     texto(margem, 40, titulo, 15, TEXTO_SECUNDARIO, forte=True)
     mascote = _mascote()
-    x_nome = LARGURA - margem
+    d, topo_mascote = 76.0, 18.0
+    x_centro = LARGURA - margem - d / 2
     if mascote is not None:
-        d = 46.0
-        centro = 36.0  # alinhado ao meio das letras do cabeçalho
-        ax.imshow(mascote, extent=(LARGURA - margem - d, LARGURA - margem, centro + d / 2, centro - d / 2), aspect="auto",
+        ax.imshow(mascote, extent=(x_centro - d / 2, x_centro + d / 2, topo_mascote + d, topo_mascote), aspect="auto",
                   zorder=3, interpolation="antialiased")
-        x_nome -= d + 10
     if nome:
-        texto(x_nome, 40, nome, 15, TEXTO, forte=True, alinhar="right")
+        nome = nome if len(nome) <= 14 else nome[:13] + "…"  # o nome fica embaixo do mascote, sem invadir o saldo
+        t = texto(x_centro, topo_mascote + d + 20, nome, 15, TEXTO, forte=True, alinhar="center")
+        largura_pt = t.get_window_extent(renderer).width * 72 / DPI
+        if x_centro + largura_pt / 2 > LARGURA - margem:  # nome comprido: encosta na margem direita
+            t.set_x(LARGURA - margem - largura_pt / 2)
     sinal = "-" if saldo < 0 else ""
     texto(margem, 96, f"{sinal}{brl_curto(abs(saldo))}", 46, VERMELHO if saldo < 0 else TEXTO, forte=True)
     texto(margem, 119, "saldo do mês (receitas − despesas)", 12.5, TEXTO_SECUNDARIO)
