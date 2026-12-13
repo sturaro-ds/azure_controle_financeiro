@@ -111,6 +111,10 @@ O cartão mostra:
 | Verde | Despesa fixa que chegou ao valor previsto ("Em dia") |
 | Sem barra | Categoria sem orçamento ("Sem orçamento definido") |
 
+O cartão é organizado em painéis: o saldo no topo, **Receitas** e **Despesas** lado a lado, e um painel para **Fixas** e outro para **Variáveis**. Categorias com plano e **sem nenhum lançamento** se recolhem numa linha só ("Sem lançamentos (3)"), e as que pedem atenção (estouradas ou perto do limite) aparecem primeiro. Se houver categorias demais, as menores viram "Demais categorias (n)".
+
+O botão **Ver detalhes**, embaixo do cartão, envia mais imagens com todas as categorias, inclusive receitas e categorias sem lançamento.
+
 Só lançamentos **confirmados** entram na conta.
 
 ## 6. Resumão: a rotina do mês

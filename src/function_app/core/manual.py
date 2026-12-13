@@ -107,7 +107,7 @@ SLIDES: list[dict] = [
         ("cor", VERMELHO, "Vermelho", "passou do planejado"),
         ("cor", VERDE, "Verde", "fixa no valor previsto"),
         ("p", "Projeção = saldo atual + o que falta entrar − o que falta sair do plano. Só aparece no mês atual e nos futuros."),
-        ("p", "Sem barra: categoria sem orçamento. Outro mês: /resumo 2026-11."),
+        ("p", "Categorias sem lançamento ficam numa linha só. Toque em Ver detalhes para ver todas. Outro mês: /resumo 2026-11."),
     ]},
     {"kicker": "RESUMÃO", "titulo": "A rotina do mês\nem um minuto", "blocos": [
         ("cat", "Dia 1 · Planejar", "/planejar, copie o mês anterior e ajuste: “mercado variável 1300”"),

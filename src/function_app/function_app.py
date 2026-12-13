@@ -19,7 +19,8 @@ import httpx
 from core.agent import Agente
 from core.avisos import texto_cancelamento, texto_confirmacao
 from core import categorias, manual, planejamento
-from core.comandos import USO, interpretar_mes, nome_do_mes, nome_extenso, resumo_visual
+from core.comandos import (PREFIXO_DETALHES, USO, botao_detalhes, detalhes_visuais, interpretar_mes, nome_do_mes,
+                           nome_extenso, resumo_visual)
 from core.config import get_settings
 from core.models import Status
 from core.repository import Repositorio
@@ -133,7 +134,20 @@ def _tratar_resumo(chat_id: int, usuario, argumento: str) -> None:
     if png is None:
         _telegram().enviar(chat_id, legenda)
     else:
-        _telegram().enviar_foto(chat_id, png, legenda)
+        _telegram().enviar_foto(chat_id, png, legenda, botoes=botao_detalhes(mes))
+
+
+def _tratar_detalhes_callback(cb: dict, usuario, mes: str) -> None:
+    """Botão "Ver detalhes" do /resumo: manda as imagens com todas as categorias do mês (sem modelo)."""
+    hoje = datetime.now(ZoneInfo(get_settings().timezone)).date()
+    if interpretar_mes(mes, hoje) != mes:
+        _telegram().responder_callback(cb["id"], "Ação inválida")
+        return
+    chat_id = cb["message"]["chat"]["id"]
+    imagens = detalhes_visuais(_repo(), usuario.userId, mes, usuario.nome)
+    _telegram().responder_callback(cb["id"], None if imagens else "Nada para detalhar")
+    for i, png in enumerate(imagens):
+        _telegram().enviar_foto(chat_id, png, f"Detalhes de {nome_do_mes(mes)}" if i == 0 else None)
 
 
 def _tratar_planejar(chat_id: int, usuario, argumento: str) -> None:
@@ -202,6 +216,9 @@ def _tratar_callback(cb: dict) -> None:
         _tratar_planejamento_callback(cb, usuario, cb["data"])
         return
     acao, _, lanc_id = cb.get("data", "").partition(":")
+    if usuario is not None and acao == PREFIXO_DETALHES:
+        _tratar_detalhes_callback(cb, usuario, lanc_id)
+        return
     if usuario is not None and acao in ("rc", "kc"):
         _tratar_categoria_callback(cb, usuario, acao, lanc_id)
         return

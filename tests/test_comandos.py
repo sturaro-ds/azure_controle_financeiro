@@ -148,3 +148,42 @@ def test_cartao_com_projecao_gera_imagem_dentro_do_limite_do_telegram():
     png = gerar_png_despesas(_dezembro_do_claudio(), "dezembro de 2026", "Sturaro", _dezembro_do_claudio()["projecao"])
     largura, altura = struct.unpack(">II", png[16:24])
     assert png.startswith(PNG) and altura <= 1280
+
+
+def _altura(png: bytes) -> int:
+    import struct
+    return struct.unpack(">II", png[16:24])[1]
+
+
+def test_categorias_sem_lancamento_se_recolhem_e_quem_estourou_vem_primeiro():
+    from core.grafico import _despesas, _por_natureza
+    resumo = calcular_resumo(
+        [_lanc("a", 150000, "Mercado"), _lanc("a", 10000, "Lazer")],
+        [_orc("a", "Mercado", 100000), _orc("a", "Lazer", 50000), _orc("a", "Compras", 30000), _orc("a", "Saúde", 20000)],
+    )
+    grupos = _por_natureza(_despesas(resumo), 6, recolher=True)[Natureza.VARIAVEL]
+    assert [c["categoria"] for c in grupos[:2]] == ["Mercado", "Lazer"]  # estourou primeiro
+    assert grupos[-1].get("recolhida") and grupos[-1]["planejado_centavos"] == 50000 and "Compras" in grupos[-1]["nomes"]
+    # categoria sozinha sem lançamento não se esconde atrás do rótulo "Sem lançamentos"
+    um = _por_natureza(_despesas(calcular_resumo([_lanc("a", 1000)], [_orc("a", "Compras", 30000)])), 6, recolher=True)
+    assert um[Natureza.VARIAVEL][-1]["categoria"] == "Compras"
+
+
+def test_cartoes_com_muitas_categorias_cabem_no_limite_do_telegram():
+    from core.grafico import gerar_pngs_detalhes
+    nomes = [f"Categoria {i}" for i in range(16)]
+    lanc = [_lanc("a", 10000 + i * 500, n, nat=Natureza.FIXA if i % 2 else Natureza.VARIAVEL) for i, n in enumerate(nomes)]
+    orc = [_orc("a", n, 12000, nat=Natureza.FIXA if i % 2 else Natureza.VARIAVEL) for i, n in enumerate(nomes)]
+    resumo = calcular_resumo(lanc, orc)
+    assert _altura(gerar_png_despesas(resumo, "t", "Nome", resumo["projecao"])) <= 1280
+    paginas = gerar_pngs_detalhes(resumo, "t", "Nome")
+    assert len(paginas) >= 2 and all(_altura(p) <= 1280 for p in paginas)
+
+
+def test_detalhes_visuais_do_mes_vazio_e_do_mes_com_dados():
+    from core.comandos import detalhes_visuais
+    repo = RepoFake()
+    assert detalhes_visuais(repo, "a", "2026-12") == []
+    repo.criar_lancamento(_lanc("a", 20000))
+    repo.criar_lancamento(_lanc("b", 99999, "Lazer"))
+    assert len(detalhes_visuais(repo, "a", "2026-12", "A")) == 1

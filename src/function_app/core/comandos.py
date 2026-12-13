@@ -5,7 +5,7 @@ Hoje: /resumo [mês]  ->  imagem de planejado x realizado + legenda com os totai
 import re
 from datetime import date
 
-from .grafico import gerar_png_despesas
+from .grafico import gerar_png_despesas, gerar_pngs_detalhes
 from .models import formatar_brl
 from .tools import calcular_resumo
 
@@ -84,3 +84,18 @@ def resumo_visual(repo, user_id: str, mes: str, nome: str = "", hoje: date | Non
     projecao = projecao_visivel(resumo, mes, hoje)
     png = gerar_png_despesas(resumo, nome_extenso(mes), nome, projecao)
     return png, (_legenda_curta(resumo, mes, projecao) if png else _legenda(resumo, mes))
+
+
+PREFIXO_DETALHES = "rd"  # callback_data do botão "Ver detalhes": "rd:<AAAA-MM>"
+
+
+def botao_detalhes(mes: str) -> list[list[dict]]:
+    return [[{"text": "Ver detalhes", "callback_data": f"{PREFIXO_DETALHES}:{mes}"}]]
+
+
+def detalhes_visuais(repo, user_id: str, mes: str, nome: str = "") -> list[bytes]:
+    """Imagens com todas as categorias do mês (camada 2 do /resumo). Lista vazia se o mês não tem nada."""
+    resumo = calcular_resumo(repo.lancamentos_do_mes(user_id, mes), repo.orcamentos_do_mes(user_id, mes))
+    if not resumo["categorias"]:
+        return []
+    return gerar_pngs_detalhes(resumo, nome_extenso(mes), nome)
