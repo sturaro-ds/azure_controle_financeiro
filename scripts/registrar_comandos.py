@@ -10,8 +10,8 @@ import os
 import httpx
 
 COMANDOS = [
-    {"command": "resumo", "description": "Cartão do mês: planejado x realizado"},
-    {"command": "planejar", "description": "Planejar o mês (copiar o anterior)"},
+    {"command": "resumo", "description": "Infográfico de resumo: planejado x realizado"},
+    {"command": "planejar", "description": "Planejar o mês (ou copiar o anterior)"},
     {"command": "manual", "description": "Manual de uso em carrossel"},
 ]
 

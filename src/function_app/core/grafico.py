@@ -11,16 +11,19 @@ Decisões de design (HIG da Apple, "Charting data", e a skill de dataviz):
 
 Usa só a API orientada a objetos do matplotlib (Figure + Agg): sem tela e sem estado global, seguro numa Function.
 """
+from functools import lru_cache
 from io import BytesIO
 from pathlib import Path
 
+from matplotlib.backends.backend_agg import FigureCanvasAgg
 from matplotlib.figure import Figure
+from matplotlib.image import imread
 from matplotlib.font_manager import FontProperties
 from matplotlib.patches import FancyBboxPatch
 
 from .models import Natureza, Tipo, formatar_brl
 
-MAX_LINHAS = 6  # o Telegram reduz fotos acima de 1280 px de lado; 6 linhas + 2 títulos de grupo cabem sem reduzir
+MAX_LINHAS = 7  # o Telegram reduz fotos acima de 1280 px de lado; 7 linhas + 2 títulos de grupo cabem sem reduzir
 LARGURA = 460.0  # pontos; mais largo que 390 para o Telegram preencher o balão em vez de borrar as laterais
 DPI = 133  # 460 pt -> ~850 px de largura; com MAX_LINHAS a imagem fica abaixo de 1280 px de altura
 
@@ -39,6 +42,7 @@ LIMITE_ATENCAO = 0.80  # a partir de 80% do planejado o medidor fica laranja
 
 NOME_PLURAL = {Natureza.FIXA: "fixas", Natureza.VARIAVEL: "variáveis"}
 _FONTES = Path(__file__).parent / "fonts"
+_MASCOTE = Path(__file__).parent / "assets" / "stu.png"
 
 
 def _fonte(tamanho: float, forte: bool = False) -> FontProperties:
@@ -56,7 +60,8 @@ def brl_curto(centavos: int) -> str:
 
 
 def _linhas_de_despesa(resumo: dict) -> list[dict]:
-    """Linhas ordenadas por valor, no máximo MAX_LINHAS; o excedente vira "Outras fixas/variáveis (n)"."""
+    """Linhas ordenadas por valor, no máximo MAX_LINHAS. O que não cabe vira "Demais categorias (n)" dentro do grupo
+    (fixas ou variáveis) de onde veio; uma categoria sozinha nunca é escondida atrás desse rótulo."""
     linhas = [
         dict(c) for c in resumo["categorias"]
         if c["tipo"] == Tipo.DESPESA and (c["planejado_centavos"] > 0 or c["realizado_centavos"] > 0)
@@ -66,21 +71,27 @@ def _linhas_de_despesa(resumo: dict) -> list[dict]:
     linhas.sort(key=lambda c: max(c["realizado_centavos"], c["planejado_centavos"]), reverse=True)
     if len(linhas) <= MAX_LINHAS:
         return linhas
-    for individuais in range(MAX_LINHAS, 0, -1):  # abre espaço para os grupos "Outras" caberem no limite
+    for individuais in range(MAX_LINHAS, 0, -1):  # abre espaço para os "Demais" caberem no limite
         resto = linhas[individuais:]
-        naturezas = {c["natureza"] for c in resto}
-        if individuais + len(naturezas) <= MAX_LINHAS:
+        grupos = [[c for c in resto if c["natureza"] == nat] for nat in (Natureza.FIXA, Natureza.VARIAVEL)]
+        if individuais + sum(1 for g in grupos if len(g) > 1) + sum(len(g) for g in grupos if len(g) == 1) <= MAX_LINHAS:
             break
     saida = linhas[:individuais]
-    for nat in (Natureza.FIXA, Natureza.VARIAVEL):
-        grupo = [c for c in resto if c["natureza"] == nat]
-        if grupo:
+    for nat, grupo in zip((Natureza.FIXA, Natureza.VARIAVEL), grupos):
+        if len(grupo) == 1:
+            saida.append(grupo[0])
+        elif grupo:
             saida.append({
-                "rotulo": f"Outras {NOME_PLURAL[nat]} ({len(grupo)})", "natureza": nat, "tipo": Tipo.DESPESA,
+                "rotulo": f"Demais categorias ({len(grupo)})", "natureza": nat, "tipo": Tipo.DESPESA,
                 "planejado_centavos": sum(c["planejado_centavos"] for c in grupo),
                 "realizado_centavos": sum(c["realizado_centavos"] for c in grupo),
             })
     return saida
+
+
+@lru_cache(maxsize=1)
+def _mascote():
+    return imread(_MASCOTE) if _MASCOTE.exists() else None
 
 
 def _estado(planejado: int, realizado: int, natureza=None) -> tuple[float, str, str, str]:
@@ -118,64 +129,85 @@ def gerar_png_despesas(resumo: dict, titulo: str, nome: str = "") -> bytes | Non
 
     grupos = [(nat, [c for c in linhas if c["natureza"] == nat]) for nat in (Natureza.FIXA, Natureza.VARIAVEL)]
     grupos = [(nat, cs) for nat, cs in grupos if cs]
-    margem, topo_lista = 26.0, 192.0
-    passo_com_barra, passo_sem_barra, passo_grupo = 64.0, 48.0, 34.0
-    altura = (topo_lista - (0 if len(grupos) > 1 else 16) + passo_grupo * len(grupos) + 20
-              + sum(passo_com_barra if c["planejado_centavos"] > 0 else passo_sem_barra for c in linhas) + 4 + 8 * len(grupos))
+    margem = 26.0
+    passo_com_barra, passo_sem_barra, passo_grupo = 54.0, 40.0, 34.0
+    topo_resumo = 158.0  # linhas Receitas / Despesas
+    altura = (topo_resumo + 24 + (28 if len(grupos) > 1 else 0) + passo_grupo * len(grupos) + 10 * len(grupos)
+              + sum(passo_com_barra if c["planejado_centavos"] > 0 else passo_sem_barra for c in linhas) + 14)
     fig = Figure(figsize=(LARGURA / 72, altura / 72), dpi=DPI, facecolor=FUNDO)
+    renderer = FigureCanvasAgg(fig).get_renderer()
     ax = fig.add_axes((0, 0, 1, 1))
-    ax.set_xlim(0, LARGURA)
-    ax.set_ylim(altura, 0)
     ax.axis("off")
 
     def texto(x, y, s, tam, cor=TEXTO, forte=False, alinhar="left"):
         # parse_math=False: o "$" de "R$" não pode virar fórmula do matplotlib
-        ax.text(x, y, s, fontproperties=_fonte(tam, forte), color=cor, ha=alinhar, va="baseline", parse_math=False)
+        return ax.text(x, y, s, fontproperties=_fonte(tam, forte), color=cor, ha=alinhar, va="baseline", parse_math=False)
+
+    def valores(x_dir, y, real, plano, tam=14, tam_real=None):
+        """'R$ 800' em destaque + ' de R$ 1.500' em cinza, alinhados à direita (o dado em primeiro plano)."""
+        if plano is None:
+            texto(x_dir, y, brl_curto(real), tam_real or tam, TEXTO, forte=True, alinhar="right")
+            return
+        t = texto(x_dir, y, f" de {brl_curto(plano)}", tam, TEXTO_SECUNDARIO, alinhar="right")
+        largura_pt = t.get_window_extent(renderer).width * 72 / DPI
+        texto(x_dir - largura_pt, y, brl_curto(real), tam_real or tam, TEXTO, forte=True, alinhar="right")
 
     rec, desp = resumo["receitas"], resumo["despesas"]
     saldo = rec["realizado"] - desp["realizado"]
 
-    # --- cabeçalho: mês à esquerda, nome do usuário à direita, número em destaque, contexto
-    texto(margem, 38, titulo, 15, TEXTO_SECUNDARIO, forte=True)
+    # --- cabeçalho: mês à esquerda; à direita o nome e o mascote
+    texto(margem, 40, titulo, 15, TEXTO_SECUNDARIO, forte=True)
+    mascote = _mascote()
+    x_nome = LARGURA - margem
+    if mascote is not None:
+        d = 46.0
+        centro = 36.0  # alinhado ao meio das letras do cabeçalho
+        ax.imshow(mascote, extent=(LARGURA - margem - d, LARGURA - margem, centro + d / 2, centro - d / 2), aspect="auto",
+                  zorder=3, interpolation="antialiased")
+        x_nome -= d + 10
     if nome:
-        texto(LARGURA - margem, 38, nome, 15, TEXTO, forte=True, alinhar="right")
+        texto(x_nome, 40, nome, 15, TEXTO, forte=True, alinhar="right")
     sinal = "-" if saldo < 0 else ""
-    texto(margem, 92, f"{sinal}{brl_curto(abs(saldo))}", 46, VERMELHO if saldo < 0 else TEXTO, forte=True)
-    texto(margem, 116, "saldo do mês (receitas − despesas)", 12.5, TEXTO_SECUNDARIO)
-    texto(margem, 146, f"Receitas {brl_curto(rec['realizado'])} · plano {brl_curto(rec['planejado'])}", 13.5, TEXTO_SECUNDARIO)
-    ax.plot([margem, LARGURA - margem], [162, 162], color=LINHA, linewidth=0.6)
+    texto(margem, 96, f"{sinal}{brl_curto(abs(saldo))}", 46, VERMELHO if saldo < 0 else TEXTO, forte=True)
+    texto(margem, 119, "saldo do mês (receitas − despesas)", 12.5, TEXTO_SECUNDARIO)
+    ax.plot([margem, LARGURA - margem], [138, 138], color=LINHA, linewidth=0.6)
 
-    # --- despesas: total, depois um bloco para fixas e outro para variáveis, cada um com suas categorias
-    if len(grupos) > 1:  # com um bloco só, o total dele já é o total das despesas
-        texto(margem, topo_lista - 10, "Despesas", 13, TEXTO_SECUNDARIO, forte=True)
-        texto(LARGURA - margem, topo_lista - 10, f"{brl_curto(desp['realizado'])} · plano {brl_curto(desp['planejado'])}",
-              13, TEXTO_SECUNDARIO, alinhar="right")
+    # --- totais: receitas e despesas no mesmo formato "realizado de plano"
+    y = topo_resumo
+    texto(margem, y, "Receitas", 14, TEXTO_SECUNDARIO, forte=True)
+    valores(LARGURA - margem, y, rec["realizado"], rec["planejado"] or None)
+    if len(grupos) > 1:
+        y += 28
+        texto(margem, y, "Despesas", 14, TEXTO_SECUNDARIO, forte=True)
+        valores(LARGURA - margem, y, desp["realizado"], desp["planejado"] or None)
+
+    # --- um bloco para fixas e outro para variáveis, cada um com as suas categorias
     largura_barra = LARGURA - 2 * margem
     totais = {Natureza.FIXA: resumo["despesas_fixas"], Natureza.VARIAVEL: resumo["despesas_variaveis"]}
-    y = topo_lista if len(grupos) > 1 else topo_lista - 16
+    y += 14
     for nat, cs in grupos:
-        y += passo_grupo
-        if len(grupos) > 1:
-            ax.plot([margem, LARGURA - margem], [y - 22, y - 22], color=LINHA, linewidth=0.6)
-        texto(margem, y, NOME_PLURAL[nat].capitalize(), 17, forte=True)
+        y += 12
+        ax.plot([margem, LARGURA - margem], [y, y], color=LINHA, linewidth=0.6)
+        y += passo_grupo - 8
+        texto(margem, y, NOME_PLURAL[nat].capitalize(), 18, forte=True)
         t = totais[nat]
-        texto(LARGURA - margem, y, f"{brl_curto(t['realizado'])} · plano {brl_curto(t['planejado'])}", 13, TEXTO_SECUNDARIO,
-              alinhar="right")
+        valores(LARGURA - margem, y, t["realizado"], t["planejado"] or None, tam=13.5)
         y += 28
         for c in cs:
             plan, real = c["planejado_centavos"], c["realizado_centavos"]
             fracao, cor, estado, cor_estado = _estado(plan, real, c.get("natureza"))
-            texto(margem, y, c["rotulo"], 15, forte=False)
-            figura = f"{brl_curto(real)} de {brl_curto(plan)}" if plan > 0 else brl_curto(real)
-            texto(LARGURA - margem, y, figura, 14, TEXTO_SECUNDARIO, alinhar="right")
+            texto(margem, y, c["rotulo"], 15)
+            valores(LARGURA - margem, y, real, plan if plan > 0 else None, tam=14)
             if plan > 0:
-                _barra(ax, margem, y + 10, largura_barra, 10, TRILHO)
+                _barra(ax, margem, y + 9, largura_barra, 8, TRILHO)
                 if real > 0:
-                    _barra(ax, margem, y + 10, max(largura_barra * fracao, 10), 10, cor)
-            texto(margem, y + 36 if plan > 0 else y + 22, estado, 12.5, cor_estado)
+                    _barra(ax, margem, y + 9, max(largura_barra * fracao, 8), 8, cor)
+            texto(margem, y + 29 if plan > 0 else y + 18, estado, 12, cor_estado)
             y += passo_com_barra if plan > 0 else passo_sem_barra
-        y -= 8
+        y -= 14
 
+    ax.set_xlim(0, LARGURA)
+    ax.set_ylim(altura, 0)
     buf = BytesIO()
     fig.savefig(buf, format="png", facecolor=FUNDO)
     return buf.getvalue()
