@@ -63,12 +63,12 @@ def _legenda(resumo: dict, mes: str) -> str:
     ])
 
 
-def resumo_visual(repo, user_id: str, mes: str) -> tuple[bytes | None, str]:
+def resumo_visual(repo, user_id: str, mes: str, nome: str = "") -> tuple[bytes | None, str]:
     """(imagem PNG ou None, texto). Só considera lançamentos confirmados, como a tool consultar_resumo."""
     lancamentos = repo.lancamentos_do_mes(user_id, mes)
     orcamentos = repo.orcamentos_do_mes(user_id, mes)
     if not lancamentos and not orcamentos:
         return None, f"Ainda não há lançamentos confirmados nem orçamento em {nome_do_mes(mes)}."
     resumo = calcular_resumo(lancamentos, orcamentos)
-    png = gerar_png_despesas(resumo, nome_extenso(mes))
+    png = gerar_png_despesas(resumo, nome_extenso(mes), nome)
     return png, (_legenda_curta(resumo, mes) if png else _legenda(resumo, mes))

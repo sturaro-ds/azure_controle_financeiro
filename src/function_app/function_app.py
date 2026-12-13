@@ -115,7 +115,7 @@ def _tratar_resumo(chat_id: int, usuario, argumento: str) -> None:
     if mes is None:
         _telegram().enviar(chat_id, USO)
         return
-    png, legenda = resumo_visual(_repo(), usuario.userId, mes)
+    png, legenda = resumo_visual(_repo(), usuario.userId, mes, usuario.nome)
     if png is None:
         _telegram().enviar(chat_id, legenda)
     else:

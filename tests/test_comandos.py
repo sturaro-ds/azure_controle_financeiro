@@ -92,3 +92,12 @@ def test_fixa_no_valor_previsto_esta_em_dia_e_variavel_perto_do_limite_alerta():
     assert _estado(100000, 90000, Natureza.VARIAVEL)[1] == LARANJA
     assert _estado(100000, 30000, Natureza.VARIAVEL)[1] == AZUL
     assert _estado(100000, 100001, Natureza.FIXA)[1] == VERMELHO
+
+
+def test_cartao_pior_caso_com_dois_grupos_cabe_no_limite_do_telegram():
+    import struct
+    F = Natureza.FIXA
+    lanc = [_lanc("a", 1000 * (i + 1), f"C{i}", nat=F if i % 2 else Natureza.VARIAVEL) for i in range(12)]
+    orc = [_orc("a", f"C{i}", 2000 * (i + 1), nat=F if i % 2 else Natureza.VARIAVEL) for i in range(12)]
+    png = gerar_png_despesas(calcular_resumo(lanc, orc), "dezembro de 2026", "Sturaro")
+    assert struct.unpack(">II", png[16:24])[1] <= 1280
