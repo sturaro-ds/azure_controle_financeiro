@@ -17,10 +17,11 @@ import azure.functions as func
 import httpx
 
 from core.agent import Agente
+from core.avisos import texto_confirmacao
 from core import manual, planejamento
 from core.comandos import USO, interpretar_mes, nome_do_mes, nome_extenso, resumo_visual
 from core.config import get_settings
-from core.models import Natureza, Status, Tipo, formatar_brl
+from core.models import Status
 from core.repository import Repositorio
 from core.telegram import Telegram
 from core.tools import Contexto
@@ -90,17 +91,12 @@ def _tratar_mensagem(msg: dict) -> None:
         _telegram().enviar(chat_id, "Por enquanto entendo texto e foto.")
         return
 
-    ctx = Contexto(usuario=usuario, repo=_repo())
+    ctx = Contexto(usuario=usuario, repo=_repo(), hoje=datetime.now(ZoneInfo(get_settings().timezone)).date())
     resposta = _agente().processar(ctx, texto, imagem)
     _telegram().enviar(chat_id, resposta)
 
     for lanc in ctx.pendentes:
-        sinal = "-" if lanc.tipo == Tipo.DESPESA else "+"
-        resumo = (
-            f"{sinal}{formatar_brl(lanc.valor_centavos)} · {lanc.categoria} · "
-            f"{'fixa' if lanc.natureza == Natureza.FIXA else 'variável'}\n"
-            f"{lanc.descricao} · {lanc.data.strftime('%d/%m/%Y')}"
-        )
+        resumo = texto_confirmacao(lanc, ctx.avisos.get(lanc.id, []))
         botoes = [[
             {"text": "Confirmar", "callback_data": f"ok:{lanc.id}"},
             {"text": "Cancelar", "callback_data": f"x:{lanc.id}"},

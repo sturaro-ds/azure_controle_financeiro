@@ -10,6 +10,7 @@ import json
 from dataclasses import dataclass, field
 from datetime import date
 
+from .avisos import avisos_do_lancamento
 from .models import (
     Lancamento,
     Natureza,
@@ -90,6 +91,8 @@ class Contexto:
     usuario: Usuario
     repo: Repositorio
     pendentes: list[Lancamento] = field(default_factory=list)  # para os botões de confirmação
+    hoje: date | None = None  # data local do usuário (a Function passa a do fuso configurado)
+    avisos: dict[str, list[str]] = field(default_factory=dict)  # id do lançamento -> avisos do cartão
 
 
 def executar_tool(nome: str, argumentos: str, ctx: Contexto) -> dict:
@@ -132,6 +135,9 @@ def _registrar(args: dict, ctx: Contexto) -> dict:
         origem=args["origem"],
         status=Status.PENDENTE,
     )
+    existentes = (ctx.repo.lancamentos_do_mes(ctx.usuario.userId, lanc.mes, Status.CONFIRMADO)
+                  + ctx.repo.lancamentos_do_mes(ctx.usuario.userId, lanc.mes, Status.PENDENTE))
+    ctx.avisos[lanc.id] = avisos_do_lancamento(lanc, existentes, ctx.hoje or date.today())
     ctx.repo.criar_lancamento(lanc)
     ctx.pendentes.append(lanc)
     return {"status": "pendente_confirmacao", "id": lanc.id, "observacao": "O usuário confirmará por botão."}
