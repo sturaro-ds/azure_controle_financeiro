@@ -79,6 +79,35 @@ SCHEMAS: list[dict] = [
         },
     },
     {
+        "name": "listar_lancamentos",
+        "description": (
+            "Lista os lançamentos confirmados de um mês (data, valor, categoria, descrição e id). "
+            "Use para o usuário ver o que já lançou e para achar o id antes de cancelar_lancamento."
+        ),
+        "parameters": {
+            "type": "object",
+            "properties": {
+                "mes": {"type": "string", "description": "AAAA-MM"},
+                "categoria": {"type": ["string", "null"], "description": "null = todas"},
+            },
+            "required": ["mes", "categoria"],
+            "additionalProperties": False,
+        },
+    },
+    {
+        "name": "cancelar_lancamento",
+        "description": (
+            "Pede o cancelamento de UM lançamento confirmado, pelo id de listar_lancamentos. Nada é apagado agora: "
+            "o usuário recebe um cartão com botões e só o clique cancela. Chame uma vez por lançamento."
+        ),
+        "parameters": {
+            "type": "object",
+            "properties": {"lancamento_id": {"type": "string", "description": "id devolvido por listar_lancamentos"}},
+            "required": ["lancamento_id"],
+            "additionalProperties": False,
+        },
+    },
+    {
         "name": "listar_categorias",
         "description": "Lista as categorias válidas do usuário.",
         "parameters": {"type": "object", "properties": {}, "required": [], "additionalProperties": False},
@@ -93,6 +122,7 @@ class Contexto:
     pendentes: list[Lancamento] = field(default_factory=list)  # para os botões de confirmação
     hoje: date | None = None  # data local do usuário (a Function passa a do fuso configurado)
     avisos: dict[str, list[str]] = field(default_factory=dict)  # id do lançamento -> avisos do cartão
+    a_cancelar: list[Lancamento] = field(default_factory=list)  # cartões "apagar / manter" para o usuário decidir
 
 
 def executar_tool(nome: str, argumentos: str, ctx: Contexto) -> dict:
@@ -105,6 +135,10 @@ def executar_tool(nome: str, argumentos: str, ctx: Contexto) -> dict:
                 return _resumo(args, ctx)
             case "definir_orcamento":
                 return _definir_orcamento(args, ctx)
+            case "listar_lancamentos":
+                return _listar(args, ctx)
+            case "cancelar_lancamento":
+                return _pedir_cancelamento(args, ctx)
             case "listar_categorias":
                 return {"categorias": ctx.usuario.categorias}
             case _:
@@ -161,6 +195,36 @@ def _definir_orcamento(args: dict, ctx: Contexto) -> dict:
         "status": "ok", "mes": orc.mes, "categoria": categoria, "natureza": orc.natureza.value,
         "planejado": formatar_brl(orc.planejado_centavos),
     }
+
+
+LIMITE_LISTAGEM = 40
+
+
+def _listar(args: dict, ctx: Contexto) -> dict:
+    itens = ctx.repo.lancamentos_do_mes(ctx.usuario.userId, args["mes"])
+    if args.get("categoria"):
+        alvo = args["categoria"].strip().lower()
+        itens = [l for l in itens if l.categoria.lower() == alvo]
+    itens.sort(key=lambda l: (l.data, l.criado_em), reverse=True)
+    return {
+        "mes": args["mes"],
+        "total_encontrado": len(itens),
+        "lancamentos": [
+            {"id": l.id, "data": l.data.strftime("%d/%m/%Y"), "tipo": l.tipo.value, "valor": formatar_brl(l.valor_centavos),
+             "categoria": l.categoria, "natureza": l.natureza.value, "descricao": l.descricao}
+            for l in itens[:LIMITE_LISTAGEM]
+        ],
+    }
+
+
+def _pedir_cancelamento(args: dict, ctx: Contexto) -> dict:
+    # O userId vem do cadastro: só se acha lançamento da própria partição, então não há como cancelar o de outra pessoa.
+    lanc = ctx.repo.obter_lancamento(ctx.usuario.userId, args["lancamento_id"])
+    if lanc is None or lanc.status != Status.CONFIRMADO:
+        return {"erro": "lançamento não encontrado entre os confirmados; use listar_lancamentos para pegar o id"}
+    if all(l.id != lanc.id for l in ctx.a_cancelar):
+        ctx.a_cancelar.append(lanc)
+    return {"status": "aguardando_confirmacao_do_usuario", "observacao": "Nada foi apagado ainda: o usuário decide pelos botões."}
 
 
 def calcular_resumo(lancamentos: list[Lancamento], orcamentos: list[Orcamento]) -> dict:

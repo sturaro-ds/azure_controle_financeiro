@@ -18,6 +18,15 @@ class RepoFake:
     def salvar_orcamento(self, o):
         self.orcamentos[(o.userId, o.id)] = o
 
+    def obter_lancamento(self, uid, lid):
+        return self.lancamentos.get((uid, lid))
+
+    def atualizar_status(self, uid, lid, status):
+        l = self.lancamentos.get((uid, lid))
+        if l:
+            l.status = status
+        return l
+
     def lancamentos_do_mes(self, uid, mes, status=Status.CONFIRMADO):
         return [l for (u, _), l in self.lancamentos.items() if u == uid and l.mes == mes and l.status == status]
 
@@ -84,3 +93,41 @@ def test_usuario_nao_ve_dados_do_outro():
     a.pendentes[0].status = Status.CONFIRMADO
     resumo_b = executar_tool("consultar_resumo", '{"mes":"2026-12","categoria":null}', b)
     assert resumo_b["categorias"] == []
+
+
+def _confirmado(repo, uid, valor, desc, dia=10):
+    l = Lancamento(userId=uid, tipo=Tipo.DESPESA, valor_centavos=valor, data=date(2026, 12, dia), mes="2026-12",
+                   categoria="Mercado", descricao=desc, status=Status.CONFIRMADO)
+    repo.criar_lancamento(l)
+    return l
+
+
+def test_listar_lancamentos_so_os_confirmados_do_proprio_usuario():
+    repo = RepoFake()
+    mio = _confirmado(repo, "a", 8750, "Extra")
+    _confirmado(repo, "b", 999, "do outro")
+    pend = _confirmado(repo, "a", 100, "pendente")
+    pend.status = Status.PENDENTE
+    r = executar_tool("listar_lancamentos", '{"mes":"2026-12","categoria":null}', Contexto(usuario=_usuario("a"), repo=repo))
+    assert [i["id"] for i in r["lancamentos"]] == [mio.id]
+    assert r["lancamentos"][0]["valor"] == "R$ 87,50" and r["lancamentos"][0]["data"] == "10/12/2026"
+
+
+def test_cancelar_nao_apaga_so_prepara_o_cartao():
+    repo = RepoFake()
+    l = _confirmado(repo, "a", 8750, "Extra")
+    ctx = Contexto(usuario=_usuario("a"), repo=repo)
+    r = executar_tool("cancelar_lancamento", f'{{"lancamento_id":"{l.id}"}}', ctx)
+    assert r["status"] == "aguardando_confirmacao_do_usuario"
+    assert ctx.a_cancelar == [l] and l.status == Status.CONFIRMADO
+
+
+def test_cancelar_lancamento_de_outro_usuario_ou_pendente_e_recusado():
+    repo = RepoFake()
+    do_outro = _confirmado(repo, "b", 500, "x")
+    pend = _confirmado(repo, "a", 100, "y")
+    pend.status = Status.PENDENTE
+    ctx = Contexto(usuario=_usuario("a"), repo=repo)
+    for lid in (do_outro.id, pend.id, "nao-existe"):
+        assert "erro" in executar_tool("cancelar_lancamento", f'{{"lancamento_id":"{lid}"}}', ctx)
+    assert ctx.a_cancelar == []

@@ -39,3 +39,7 @@ def texto_confirmacao(lanc: Lancamento, avisos: list[str]) -> str:
         f"{lanc.descricao} · {_dia(lanc.data)}",
     ]
     return "\n".join(linhas + avisos)
+
+
+def texto_cancelamento(lanc: Lancamento) -> str:
+    return "Cancelar este lançamento?\n" + texto_confirmacao(lanc, [])

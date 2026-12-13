@@ -86,6 +86,13 @@ SLIDES: list[dict] = [
         ("pt", "Fatura de cartão: o bot avisa antes de lançar, para você não contar as compras duas vezes."),
         ("pt", "Transferência entre pessoas: o bot pergunta se é despesa, receita ou se não deve registrar."),
     ]},
+    {"kicker": "2 · LANÇAR", "titulo": "Lançou errado?\nCancele", "blocos": [
+        ("p", "Peça pelo chat, do jeito que falaria. O bot procura o lançamento e mostra um cartão para você decidir:"),
+        ("ex", "o que lancei hoje?", "Lista os lançamentos do dia"),
+        ("ex", "cancela o mercado de 87,50", "Cartão com Cancelar lançamento e Manter"),
+        ("ex", "lancei o uber errado, apaga", "Se houver dúvida, ele pergunta qual"),
+        ("p", "Nada é cancelado sem o seu toque no botão. Para corrigir um valor: cancele o antigo e lance o certo."),
+    ]},
     {"kicker": "3 · CONFERIR", "titulo": "O mês em\num cartão", "blocos": [
         ("p", "O /resumo mostra o saldo do mês em destaque e uma barra por categoria, do planejado ao realizado."),
         ("cor", AZUL, "Azul", "dentro do planejado"),
@@ -107,7 +114,7 @@ SLIDES: list[dict] = [
         ("cmd", "/planejar", "planejamento do mês"),
         ("cmd", "/resumo", "cartão do mês"),
         ("p", "Também dá para perguntar: “quanto gastei com mercado?” ou “quanto sobrou este mês?”."),
-        ("p", "Esqueceu de confirmar? O lançamento fica pendente e não entra no resumo."),
+        ("p", "Esqueceu de confirmar? O lançamento fica pendente e não entra no resumo. Lançou errado? Peça: “cancela o mercado de 87,50”."),
         ("p", "Cada pessoa vê só os próprios dados. Não envie senhas nem o número completo do cartão."),
     ]},
 ]

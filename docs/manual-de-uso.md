@@ -60,6 +60,15 @@ Escreva do jeito que falaria. O agente descobre valor, categoria, data e se é f
 
 **Quando falta informação**, o bot pergunta em vez de adivinhar: sem valor (`gastei no mercado`), fatura de cartão (para não contar duas vezes as compras já lançadas) ou transferência.
 
+### Ver e cancelar lançamentos
+
+Peça pelo chat, em linguagem natural:
+
+- `o que lancei hoje?` ou `lista os lançamentos de mercado de dezembro`: o bot lista o que está confirmado.
+- `cancela o mercado de 87,50` ou `lancei o uber errado, apaga`: o bot acha o lançamento e mostra um cartão com os botões **Cancelar lançamento** e **Manter**. Se mais de um combinar, ele pergunta qual.
+
+Nada é cancelado sem o seu toque no botão. O lançamento cancelado deixa de entrar nos resumos (fica guardado com o status "cancelado"). Para corrigir um valor, cancele o antigo e lance o certo; editar direto ainda não existe.
+
 ### Fixa × variável
 
 - **Fixa:** valor previsível que se repete (aluguel, condomínio, parcela, mensalidade, salário).
@@ -116,7 +125,7 @@ Para ver o desenho completo, use `/resumo`.
 
 | Situação | O que fazer |
 | --- | --- |
-| Registrei errado e já confirmei | Registre o contrário ou peça ao administrador para ajustar (edição de lançamentos virá em uma próxima versão). |
+| Registrei errado e já confirmei | Peça pelo chat: `cancela o mercado de 87,50`, toque em **Cancelar lançamento** e lance o valor certo. |
 | Esqueci de confirmar | O lançamento fica pendente e não entra no resumo; envie de novo. |
 | O bot não responde | Ele pode estar iniciando (a primeira resposta do dia demora alguns segundos). Aguarde e tente de novo. |
 | "Usuário não cadastrado" | Envie o id mostrado ao administrador. |

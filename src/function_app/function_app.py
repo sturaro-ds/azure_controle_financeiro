@@ -17,7 +17,7 @@ import azure.functions as func
 import httpx
 
 from core.agent import Agente
-from core.avisos import texto_confirmacao
+from core.avisos import texto_cancelamento, texto_confirmacao
 from core import manual, planejamento
 from core.comandos import USO, interpretar_mes, nome_do_mes, nome_extenso, resumo_visual
 from core.config import get_settings
@@ -103,6 +103,13 @@ def _tratar_mensagem(msg: dict) -> None:
         ]]
         _telegram().enviar(chat_id, resumo, botoes)
 
+    for lanc in ctx.a_cancelar:
+        botoes = [[
+            {"text": "Cancelar lançamento", "callback_data": f"del:{lanc.id}"},
+            {"text": "Manter", "callback_data": f"keep:{lanc.id}"},
+        ]]
+        _telegram().enviar(chat_id, texto_cancelamento(lanc), botoes)
+
 
 def _tratar_resumo(chat_id: int, usuario, argumento: str) -> None:
     """/resumo [mês]: tratado só pelo código (sem modelo). O userId vem do cadastro, nunca do texto."""
@@ -184,8 +191,11 @@ def _tratar_callback(cb: dict) -> None:
         _tratar_planejamento_callback(cb, usuario, cb["data"])
         return
     acao, _, lanc_id = cb.get("data", "").partition(":")
-    if usuario is None or acao not in ("ok", "x"):
+    if usuario is None or acao not in ("ok", "x", "del", "keep"):
         _telegram().responder_callback(cb["id"], "Ação inválida")
+        return
+    if acao in ("del", "keep"):
+        _tratar_cancelamento_callback(cb, usuario, acao, lanc_id)
         return
 
     status = Status.CONFIRMADO if acao == "ok" else Status.CANCELADO
@@ -199,6 +209,23 @@ def _tratar_callback(cb: dict) -> None:
     marca = "✅" if acao == "ok" else "❌"
     msg = cb["message"]
     _telegram().editar(msg["chat"]["id"], msg["message_id"], f"{marca} {msg.get('text', '')}")
+
+
+def _tratar_cancelamento_callback(cb: dict, usuario, acao: str, lanc_id: str) -> None:
+    """Botões do cartão de cancelamento: só vale para lançamento confirmado do próprio usuário (partition_key)."""
+    msg = cb["message"]
+    corpo = msg.get("text", "").removeprefix("Cancelar este lançamento?\n")
+    if acao == "keep":
+        _telegram().responder_callback(cb["id"], "Mantido")
+        _telegram().editar(msg["chat"]["id"], msg["message_id"], f"↩️ Mantido\n{corpo}")
+        return
+    lanc = _repo().obter_lancamento(usuario.userId, lanc_id)
+    if lanc is None or lanc.status != Status.CONFIRMADO:
+        _telegram().responder_callback(cb["id"], "Já não está confirmado")
+        return
+    _repo().atualizar_status(usuario.userId, lanc_id, Status.CANCELADO)
+    _telegram().responder_callback(cb["id"], "Cancelado")
+    _telegram().editar(msg["chat"]["id"], msg["message_id"], f"🗑️ Cancelado\n{corpo}")
 
 
 @app.timer_trigger(schedule="0 0 11 1 * *", arg_name="timer", run_on_startup=False)  # dia 1, 11:00 UTC = 08:00 em Brasília
