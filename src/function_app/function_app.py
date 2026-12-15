@@ -26,7 +26,7 @@ from core.comandos import (PREFIXO_DETALHES, USO, botao_detalhes, detalhes_visua
 from core.config import get_settings
 from core.models import Status
 from core.repository import Repositorio
-from core.telegram import Telegram
+from core.telegram import Telegram, TelegramErro
 from core.tools import Contexto
 
 # O httpx registra a URL de cada chamada em INFO, e a do Telegram contém o token do bot. Sem isso, o token
@@ -135,7 +135,7 @@ def _tratar_mensagem(msg: dict) -> None:
         avisos = ctx.avisos.get(lanc.id, [])
         resumo = texto_confirmacao(lanc, avisos)
         botoes = [[
-            {"text": "Confirmar mesmo assim" if tem_duplicidade(avisos) else "Confirmar", "callback_data": f"ok:{lanc.id}"},
+            {"text": "⚠️ Confirmar" if tem_duplicidade(avisos) else "Confirmar", "callback_data": f"ok:{lanc.id}"},
             {"text": "Cancelar", "callback_data": f"x:{lanc.id}"},
         ]]
         _telegram().enviar(chat_id, resumo, botoes)
@@ -235,7 +235,7 @@ def _tratar_manual_callback(cb: dict, data: str) -> None:
     msg = cb["message"]
     try:
         _telegram().trocar_foto(msg["chat"]["id"], msg["message_id"], manual.ler_slide(indice), manual.botoes(indice))
-    except httpx.HTTPStatusError:
+    except TelegramErro:
         pass  # tocar no mesmo slide: o Telegram recusa edição sem mudança ("message is not modified")
     _telegram().responder_callback(cb["id"])
 
@@ -293,7 +293,7 @@ def _tratar_categoria_callback(cb: dict, usuario, acao: str, valor: str) -> None
 
 
 def _tratar_cancelamento_callback(cb: dict, usuario, acao: str, lanc_id: str) -> None:
-    """Botões do cartão de cancelamento: só vale para lançamento confirmado do próprio usuário (partition_key)."""
+    """Botões do cartão de cancelamento: vale para lançamento confirmado ou pendente do próprio usuário (partition_key)."""
     msg = cb["message"]
     corpo = msg.get("text", "").removeprefix("Cancelar este lançamento?\n")
     if acao == "keep":
@@ -301,8 +301,8 @@ def _tratar_cancelamento_callback(cb: dict, usuario, acao: str, lanc_id: str) ->
         _telegram().editar(msg["chat"]["id"], msg["message_id"], f"↩️ Mantido\n{corpo}")
         return
     lanc = _repo().obter_lancamento(usuario.userId, lanc_id)
-    if lanc is None or lanc.status != Status.CONFIRMADO:
-        _telegram().responder_callback(cb["id"], "Já não está confirmado")
+    if lanc is None or lanc.status not in (Status.CONFIRMADO, Status.PENDENTE):
+        _telegram().responder_callback(cb["id"], "Lançamento indisponível")
         return
     _repo().atualizar_status(usuario.userId, lanc_id, Status.CANCELADO)
     _telegram().responder_callback(cb["id"], "Cancelado")

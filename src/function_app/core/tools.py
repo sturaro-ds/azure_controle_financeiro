@@ -82,7 +82,8 @@ SCHEMAS: list[dict] = [
     {
         "name": "listar_lancamentos",
         "description": (
-            "Lista os lançamentos confirmados de um mês (data, valor, categoria, descrição e id). "
+            "Lista os lançamentos de um mês (data, valor, categoria, descrição, status e id). status 'confirmado' já vale; "
+            "'pendente' ainda espera o botão Confirmar do usuário e não entra no saldo. "
             "Use para o usuário ver o que já lançou e para achar o id antes de cancelar_lancamento."
         ),
         "parameters": {
@@ -98,7 +99,7 @@ SCHEMAS: list[dict] = [
     {
         "name": "cancelar_lancamento",
         "description": (
-            "Pede o cancelamento de UM lançamento confirmado, pelo id de listar_lancamentos. Nada é apagado agora: "
+            "Pede o cancelamento de UM lançamento (confirmado ou pendente), pelo id de listar_lancamentos. Nada é apagado agora: "
             "o usuário recebe um cartão com botões e só o clique cancela. Chame uma vez por lançamento."
         ),
         "parameters": {
@@ -252,7 +253,8 @@ LIMITE_LISTAGEM = 40
 
 
 def _listar(args: dict, ctx: Contexto) -> dict:
-    itens = ctx.repo.lancamentos_do_mes(ctx.usuario.userId, args["mes"])
+    itens = (ctx.repo.lancamentos_do_mes(ctx.usuario.userId, args["mes"], Status.CONFIRMADO)
+             + ctx.repo.lancamentos_do_mes(ctx.usuario.userId, args["mes"], Status.PENDENTE))
     if args.get("categoria"):
         alvo = args["categoria"].strip().lower()
         itens = [l for l in itens if l.categoria.lower() == alvo]
@@ -262,7 +264,7 @@ def _listar(args: dict, ctx: Contexto) -> dict:
         "total_encontrado": len(itens),
         "lancamentos": [
             {"id": l.id, "data": l.data.strftime("%d/%m/%Y"), "tipo": l.tipo.value, "valor": formatar_brl(l.valor_centavos),
-             "categoria": l.categoria, "natureza": l.natureza.value, "descricao": l.descricao}
+             "categoria": l.categoria, "natureza": l.natureza.value, "descricao": l.descricao, "status": l.status.value}
             for l in itens[:LIMITE_LISTAGEM]
         ],
     }
@@ -273,10 +275,10 @@ def _pedir_cancelamento(args: dict, ctx: Contexto) -> dict:
     lid = args["lancamento_id"].strip()
     lanc = ctx.repo.obter_lancamento(ctx.usuario.userId, lid)
     if lanc is None and len(lid) >= 6:  # o modelo às vezes cita só o começo do id; vale se for único
-        achados = ctx.repo.lancamentos_confirmados_com_prefixo(ctx.usuario.userId, lid)
+        achados = ctx.repo.lancamentos_ativos_com_prefixo(ctx.usuario.userId, lid)
         lanc = achados[0] if len(achados) == 1 else None
-    if lanc is None or lanc.status != Status.CONFIRMADO:
-        return {"erro": "lançamento não encontrado entre os confirmados; use listar_lancamentos para pegar o id"}
+    if lanc is None or lanc.status not in (Status.CONFIRMADO, Status.PENDENTE):
+        return {"erro": "lançamento não encontrado (ou já cancelado); use listar_lancamentos para pegar o id"}
     if all(l.id != lanc.id for l in ctx.a_cancelar):
         ctx.a_cancelar.append(lanc)
     return {"status": "aguardando_confirmacao_do_usuario", "observacao": "Nada foi apagado ainda: o usuário decide pelos botões."}

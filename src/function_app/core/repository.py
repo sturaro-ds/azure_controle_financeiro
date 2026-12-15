@@ -58,10 +58,10 @@ class Repositorio:
             return None
         return Lancamento.model_validate(item)
 
-    def lancamentos_confirmados_com_prefixo(self, user_id: str, prefixo: str) -> list[Lancamento]:
-        """Acha lançamentos confirmados pelo começo do id (o modelo costuma citar só os 8 primeiros caracteres)."""
+    def lancamentos_ativos_com_prefixo(self, user_id: str, prefixo: str) -> list[Lancamento]:
+        """Acha lançamentos confirmados ou pendentes pelo começo do id (o modelo costuma citar só os 8 primeiros caracteres)."""
         itens = self._lancamentos.query_items(
-            "SELECT * FROM c WHERE STARTSWITH(c.id, @p) AND c.status = 'confirmado'",
+            "SELECT * FROM c WHERE STARTSWITH(c.id, @p) AND c.status IN ('confirmado', 'pendente')",
             parameters=[{"name": "@p", "value": prefixo}],
             partition_key=user_id,
         )

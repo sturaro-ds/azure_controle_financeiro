@@ -93,3 +93,19 @@ def test_conversa_travada_em_function_call_cria_nova_e_responde():
     ctx = _ctx(a)
     assert a.processar(ctx, "oi") == "ok"
     assert fake.chamadas == ["velha", "nova1"] and ctx.usuario.conversation_id == "nova1"
+
+
+def test_erro_do_telegram_nao_leva_a_url_com_o_token():
+    import httpx
+    from core.telegram import Telegram, TelegramErro
+    token = "123456:SEGREDO"
+
+    def resposta(request):
+        return httpx.Response(401, json={"ok": False, "description": "Unauthorized"}, request=request)
+
+    tg = Telegram(token)
+    tg._http = httpx.Client(base_url=f"https://api.telegram.org/bot{token}", transport=httpx.MockTransport(resposta))
+    with pytest.raises(TelegramErro) as exc:
+        tg.enviar(1, "oi")
+    assert "SEGREDO" not in str(exc.value) and "SEGREDO" not in repr(exc.value) and "401" in str(exc.value)
+    assert exc.value.__cause__ is None and exc.value.__suppress_context__

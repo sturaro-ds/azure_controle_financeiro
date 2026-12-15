@@ -6,6 +6,25 @@ import httpx
 BASE = "https://api.telegram.org"
 
 
+class TelegramErro(Exception):
+    """Falha da Bot API. Não herda de httpx.HTTPStatusError de propósito: a mensagem dele traz a URL inteira,
+    e a URL da Bot API contém o token do bot (iria parar nos logs)."""
+
+    def __init__(self, metodo: str, status: int, descricao: str):
+        super().__init__(f"Telegram {metodo}: HTTP {status} {descricao}".strip())
+        self.status = status
+
+
+def _checar(resp: httpx.Response, metodo: str) -> None:
+    if resp.is_success:
+        return
+    try:
+        descricao = resp.json().get("description", "")
+    except ValueError:
+        descricao = ""
+    raise TelegramErro(metodo, resp.status_code, descricao) from None
+
+
 class Telegram:
     def __init__(self, token: str):
         self._token = token
@@ -13,7 +32,7 @@ class Telegram:
 
     def _post(self, metodo: str, **payload) -> dict:
         resp = self._http.post(f"/{metodo}", json={k: v for k, v in payload.items() if v is not None})
-        resp.raise_for_status()
+        _checar(resp, metodo)
         return resp.json()["result"]
 
     def enviar(self, chat_id: int, texto: str, botoes: list[list[dict]] | None = None) -> dict:
@@ -33,7 +52,7 @@ class Telegram:
                   **({"reply_markup": json.dumps({"inline_keyboard": botoes})} if botoes else {})},
             files={"photo": ("resumo.png", png, "image/png")},
         )
-        resp.raise_for_status()
+        _checar(resp, "sendPhoto")
         return resp.json()["result"]
 
     def trocar_foto(self, chat_id: int, message_id: int, png: bytes, botoes: list[list[dict]] | None = None) -> dict:
@@ -45,7 +64,7 @@ class Telegram:
                   **({"reply_markup": json.dumps({"inline_keyboard": botoes})} if botoes else {})},
             files={"foto": ("slide.png", png, "image/png")},
         )
-        resp.raise_for_status()
+        _checar(resp, "editMessageMedia")
         return resp.json()["result"]
 
     def editar(self, chat_id: int, message_id: int, texto: str) -> dict:
@@ -57,5 +76,5 @@ class Telegram:
     def baixar_arquivo(self, file_id: str) -> bytes:
         caminho = self._post("getFile", file_id=file_id)["file_path"]
         resp = httpx.get(f"{BASE}/file/bot{self._token}/{caminho}", timeout=30)
-        resp.raise_for_status()
+        _checar(resp, "baixar_arquivo")
         return resp.content

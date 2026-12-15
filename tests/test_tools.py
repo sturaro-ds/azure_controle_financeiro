@@ -24,8 +24,9 @@ class RepoFake:
     def obter_lancamento(self, uid, lid):
         return self.lancamentos.get((uid, lid))
 
-    def lancamentos_confirmados_com_prefixo(self, uid, prefixo):
-        return [l for (u, i), l in self.lancamentos.items() if u == uid and i.startswith(prefixo) and l.status == Status.CONFIRMADO]
+    def lancamentos_ativos_com_prefixo(self, uid, prefixo):
+        return [l for (u, i), l in self.lancamentos.items()
+                if u == uid and i.startswith(prefixo) and l.status in (Status.CONFIRMADO, Status.PENDENTE)]
 
     def atualizar_status(self, uid, lid, status):
         l = self.lancamentos.get((uid, lid))
@@ -108,15 +109,17 @@ def _confirmado(repo, uid, valor, desc, dia=10):
     return l
 
 
-def test_listar_lancamentos_so_os_confirmados_do_proprio_usuario():
+def test_listar_lancamentos_traz_confirmados_e_pendentes_so_do_proprio_usuario():
     repo = RepoFake()
     mio = _confirmado(repo, "a", 8750, "Extra")
     _confirmado(repo, "b", 999, "do outro")
     pend = _confirmado(repo, "a", 100, "pendente")
     pend.status = Status.PENDENTE
     r = executar_tool("listar_lancamentos", '{"mes":"2026-12","categoria":null}', Contexto(usuario=_usuario("a"), repo=repo))
-    assert [i["id"] for i in r["lancamentos"]] == [mio.id]
-    assert r["lancamentos"][0]["valor"] == "R$ 87,50" and r["lancamentos"][0]["data"] == "10/12/2026"
+    status = {i["id"]: i["status"] for i in r["lancamentos"]}
+    assert status == {mio.id: "confirmado", pend.id: "pendente"}  # o do outro usuário não aparece
+    item = next(i for i in r["lancamentos"] if i["id"] == mio.id)
+    assert item["valor"] == "R$ 87,50" and item["data"] == "10/12/2026"
 
 
 def test_cancelar_nao_apaga_so_prepara_o_cartao():
@@ -128,15 +131,25 @@ def test_cancelar_nao_apaga_so_prepara_o_cartao():
     assert ctx.a_cancelar == [l] and l.status == Status.CONFIRMADO
 
 
-def test_cancelar_lancamento_de_outro_usuario_ou_pendente_e_recusado():
+def test_cancelar_lancamento_de_outro_usuario_ou_ja_cancelado_e_recusado():
     repo = RepoFake()
     do_outro = _confirmado(repo, "b", 500, "x")
-    pend = _confirmado(repo, "a", 100, "y")
-    pend.status = Status.PENDENTE
+    cancelado = _confirmado(repo, "a", 100, "y")
+    cancelado.status = Status.CANCELADO
     ctx = Contexto(usuario=_usuario("a"), repo=repo)
-    for lid in (do_outro.id, pend.id, "nao-existe"):
+    for lid in (do_outro.id, cancelado.id, "nao-existe"):
         assert "erro" in executar_tool("cancelar_lancamento", f'{{"lancamento_id":"{lid}"}}', ctx)
     assert ctx.a_cancelar == []
+
+
+def test_cancelar_aceita_lancamento_pendente_pelo_id_ou_pelo_comeco():
+    repo = RepoFake()
+    pend = _confirmado(repo, "a", 4000, "Uber")
+    pend.status = Status.PENDENTE
+    ctx = Contexto(usuario=_usuario("a"), repo=repo)
+    assert executar_tool("cancelar_lancamento", f'{{"lancamento_id":"{pend.id}"}}', ctx)["status"] == "aguardando_confirmacao_do_usuario"
+    assert executar_tool("cancelar_lancamento", f'{{"lancamento_id":"{pend.id[:8]}"}}', ctx)["status"] == "aguardando_confirmacao_do_usuario"
+    assert ctx.a_cancelar == [pend] and pend.status == Status.PENDENTE  # nada muda até o clique
 
 
 def test_cancelar_aceita_o_comeco_do_id_quando_unico():
