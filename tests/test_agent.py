@@ -66,3 +66,30 @@ def test_outro_erro_400_nao_e_engolido():
     a = _agente(OpenAIFake(_erro_400("Invalid schema for function")))
     with pytest.raises(BadRequestError):
         a.processar(_ctx(a), "oi")
+
+
+def _resp(tokens):
+    return SimpleNamespace(output=[], output_text="ok", usage=SimpleNamespace(input_tokens=tokens))
+
+
+def test_contexto_grande_zera_a_conversa_para_a_proxima_mensagem():
+    from core.agent import LIMITE_TOKENS_CONTEXTO
+    a = _agente(OpenAIFake(None))
+    ctx = _ctx(a)
+    a._encerrar_se_grande(ctx, _resp(LIMITE_TOKENS_CONTEXTO + 1))
+    assert ctx.usuario.conversation_id is None and a._repo.salvos == [None]
+
+
+def test_contexto_pequeno_mantem_a_conversa():
+    a = _agente(OpenAIFake(None))
+    ctx = _ctx(a)
+    a._encerrar_se_grande(ctx, _resp(3000))
+    assert ctx.usuario.conversation_id == "velha" and a._repo.salvos == []
+
+
+def test_conversa_travada_em_function_call_cria_nova_e_responde():
+    fake = OpenAIFake(_erro_400("No tool output found for function call call_abc."))
+    a = _agente(fake)
+    ctx = _ctx(a)
+    assert a.processar(ctx, "oi") == "ok"
+    assert fake.chamadas == ["velha", "nova1"] and ctx.usuario.conversation_id == "nova1"

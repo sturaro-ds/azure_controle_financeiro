@@ -20,6 +20,10 @@ class Telegram:
         markup = {"inline_keyboard": botoes} if botoes else None
         return self._post("sendMessage", chat_id=chat_id, text=texto, reply_markup=markup)
 
+    def digitando(self, chat_id: int) -> None:
+        """Mostra "digitando…" no chat (dura ~5 s ou até a próxima mensagem do bot)."""
+        self._post("sendChatAction", chat_id=chat_id, action="typing")
+
     def enviar_foto(self, chat_id: int, png: bytes, legenda: str | None = None,
                     botoes: list[list[dict]] | None = None) -> dict:
         # sendPhoto com arquivo exige multipart (não JSON); a legenda aceita até 1024 caracteres.

@@ -23,6 +23,11 @@ from .tools import Contexto, executar_tool
 
 MAX_ITERACOES = 5
 
+# Quando o contexto enviado numa chamada passa disso, a conversa é encerrada ao fim da mensagem e a próxima
+# começa limpa. Sem teto, o histórico crescia sem parar (45 mil tokens/chamada): lento, caro e estourava o
+# limite de tokens por minuto do deployment (429). O saldo e os lançamentos vivem no Cosmos, não na conversa.
+LIMITE_TOKENS_CONTEXTO = 12_000
+
 
 class Agente:
     def __init__(self, settings: Settings, repo: Repositorio):
@@ -41,7 +46,7 @@ class Agente:
         return ctx.usuario.conversation_id
 
     def _criar_resposta(self, ctx: Contexto, entrada: list[dict], primeira_chamada: bool):
-        """responses.create; se a conversa guardada não existe mais, começa outra (só na 1ª chamada da mensagem).
+        """responses.create; se a conversa guardada não existe mais ou travou, começa outra (só na 1ª chamada da mensagem).
 
         Acontece quando o conversation_id foi criado por outra identidade ou ficou inválido. Sem isso, o bot
         ficaria mudo para o usuário até alguém zerar o campo no Cosmos. Perde-se só o histórico da conversa.
@@ -49,11 +54,25 @@ class Agente:
         try:
             return self._openai.responses.create(input=entrada, conversation=self._conversation_id(ctx))
         except BadRequestError as exc:
-            if not primeira_chamada or "not found" not in str(exc) or "onversation" not in str(exc):
+            msg = str(exc)
+            inexistente = "not found" in msg and "onversation" in msg
+            # Conversa travada: um function_call ficou sem resposta (ex.: 429 ao devolver o resultado da tool).
+            travada = "No tool output found" in msg
+            if not primeira_chamada or not (inexistente or travada):
                 raise
-            logging.warning("conversa %s inexistente; criando nova", ctx.usuario.conversation_id)
+            logging.warning("conversa %s %s; criando nova", ctx.usuario.conversation_id,
+                            "inexistente" if inexistente else "travada em function_call sem resposta")
             ctx.usuario.conversation_id = None
             return self._openai.responses.create(input=entrada, conversation=self._conversation_id(ctx))
+
+    def _encerrar_se_grande(self, ctx: Contexto, resp) -> None:
+        """Zera a conversa guardada quando o contexto ficou grande. Só na resposta final: no meio do loop de
+        tools, o function_call_output precisa continuar na mesma conversa."""
+        tokens = getattr(getattr(resp, "usage", None), "input_tokens", None)
+        if isinstance(tokens, int) and tokens > LIMITE_TOKENS_CONTEXTO and ctx.usuario.conversation_id:
+            logging.info("contexto de %s tokens; próxima mensagem começa conversa nova", tokens)
+            ctx.usuario.conversation_id = None
+            self._repo.salvar_usuario(ctx.usuario)
 
     def processar(self, ctx: Contexto, texto: str | None, imagem: bytes | None = None) -> str:
         hoje = datetime.now(ZoneInfo(self._settings.timezone)).date().isoformat()
@@ -68,6 +87,7 @@ class Agente:
             resp = self._criar_resposta(ctx, entrada, primeira_chamada=iteracao == 0)
             chamadas = [item for item in resp.output if item.type == "function_call"]
             if not chamadas:
+                self._encerrar_se_grande(ctx, resp)
                 return resp.output_text
             entrada = []
             for chamada in chamadas:

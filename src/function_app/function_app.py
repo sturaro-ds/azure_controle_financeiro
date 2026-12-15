@@ -9,6 +9,8 @@ Fase 2: se o tempo de resposta do agente incomodar, o webhook passa a só enfile
 """
 import hmac
 import logging
+import threading
+from contextlib import contextmanager
 from datetime import datetime
 from functools import lru_cache
 from zoneinfo import ZoneInfo
@@ -17,7 +19,7 @@ import azure.functions as func
 import httpx
 
 from core.agent import Agente
-from core.avisos import texto_cancelamento, texto_confirmacao
+from core.avisos import tem_duplicidade, texto_cancelamento, texto_confirmacao
 from core import categorias, manual, planejamento
 from core.comandos import (PREFIXO_DETALHES, USO, botao_detalhes, detalhes_visuais, interpretar_mes, nome_do_mes,
                            nome_extenso, resumo_visual)
@@ -26,6 +28,11 @@ from core.models import Status
 from core.repository import Repositorio
 from core.telegram import Telegram
 from core.tools import Contexto
+
+# O httpx registra a URL de cada chamada em INFO, e a do Telegram contém o token do bot. Sem isso, o token
+# vai parar no Application Insights. O logger de HTTP do SDK do Azure só despeja cabeçalhos (ruído nos logs).
+for _nome in ("httpx", "httpcore", "azure.core.pipeline.policies.http_logging_policy"):
+    logging.getLogger(_nome).setLevel(logging.WARNING)
 
 app = func.FunctionApp(http_auth_level=func.AuthLevel.ANONYMOUS)  # a proteção é o secret do Telegram
 
@@ -67,6 +74,30 @@ def telegram_webhook(req: func.HttpRequest) -> func.HttpResponse:
     return func.HttpResponse(status_code=200)
 
 
+@contextmanager
+def _mostrando_digitando(chat_id: int):
+    """Mantém "digitando…" aparecendo enquanto o agente trabalha (o Telegram apaga o aviso a cada ~5 s).
+
+    Só melhora a percepção de espera: qualquer falha aqui é ignorada e nunca derruba o atendimento.
+    """
+    parar = threading.Event()
+
+    def _loop():
+        while not parar.is_set():
+            try:
+                _telegram().digitando(chat_id)
+            except Exception:
+                logging.debug("não consegui enviar 'digitando'", exc_info=True)
+            parar.wait(4)
+
+    fio = threading.Thread(target=_loop, daemon=True)
+    fio.start()
+    try:
+        yield
+    finally:
+        parar.set()
+
+
 def _tratar_mensagem(msg: dict) -> None:
     chat_id, telegram_id = msg["chat"]["id"], msg["from"]["id"]
     usuario = _repo().usuario_por_telegram(telegram_id)
@@ -96,13 +127,15 @@ def _tratar_mensagem(msg: dict) -> None:
         return
 
     ctx = Contexto(usuario=usuario, repo=_repo(), hoje=datetime.now(ZoneInfo(get_settings().timezone)).date())
-    resposta = _agente().processar(ctx, texto, imagem)
+    with _mostrando_digitando(chat_id):
+        resposta = _agente().processar(ctx, texto, imagem)
     _telegram().enviar(chat_id, resposta)
 
     for lanc in ctx.pendentes:
-        resumo = texto_confirmacao(lanc, ctx.avisos.get(lanc.id, []))
+        avisos = ctx.avisos.get(lanc.id, [])
+        resumo = texto_confirmacao(lanc, avisos)
         botoes = [[
-            {"text": "Confirmar", "callback_data": f"ok:{lanc.id}"},
+            {"text": "Confirmar mesmo assim" if tem_duplicidade(avisos) else "Confirmar", "callback_data": f"ok:{lanc.id}"},
             {"text": "Cancelar", "callback_data": f"x:{lanc.id}"},
         ]]
         _telegram().enviar(chat_id, resumo, botoes)

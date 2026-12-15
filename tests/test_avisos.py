@@ -53,3 +53,12 @@ def test_registrar_gera_aviso_de_duplicidade_pelo_repositorio():
     executar_tool("registrar_lancamento", ctx_args, ctx)  # a mesma foto enviada duas vezes
     primeiro, segundo = ctx.pendentes
     assert ctx.avisos[primeiro.id] == [] and "ainda pendente" in ctx.avisos[segundo.id][0]
+
+
+def test_aviso_de_duplicidade_vai_para_a_primeira_linha_e_os_outros_ficam_embaixo():
+    from core.avisos import tem_duplicidade
+    dup = "⚠️ Parece igual a um lançamento já confirmado: Ônibus · R$ 5,30 · 14/12/2026."
+    texto = texto_confirmacao(_l(), ["⚠️ Cai em 11/2026, não no mês atual.", dup])
+    linhas = texto.splitlines()
+    assert linhas[0] == dup and linhas[1].startswith("-R$ 292,67") and linhas[-1].startswith("⚠️ Cai em")
+    assert tem_duplicidade([dup]) and not tem_duplicidade(["⚠️ Cai em 11/2026"])
