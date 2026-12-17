@@ -56,8 +56,7 @@ def _agente() -> Agente:
 
 @lru_cache
 def _transcritor() -> Transcritor:
-    s = get_settings()
-    return Transcritor(s.foundry_project_endpoint, s.transcribe_deployment)
+    return Transcritor(get_settings().speech_endpoint)
 
 
 # Limites da mensagem de voz: controlam custo e o tempo da Function (o processamento é síncrono).
@@ -67,7 +66,7 @@ VOZ_MAX_BYTES = 2_000_000
 
 def _texto_da_voz(chat_id: int, voz: dict) -> str | None:
     """Transcreve a mensagem de voz e mostra ao usuário o que foi entendido. None = já respondeu o motivo."""
-    if not get_settings().transcribe_deployment:
+    if not get_settings().speech_endpoint:
         _telegram().enviar(chat_id, "Por enquanto entendo texto e foto.")
         return None
     if voz.get("duration", 0) > VOZ_MAX_SEGUNDOS or voz.get("file_size", 0) > VOZ_MAX_BYTES:

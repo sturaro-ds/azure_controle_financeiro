@@ -39,7 +39,7 @@ def _voz(**extra):
     return {"chat": {"id": 10}, "from": {"id": 1}, "voice": {"file_id": "f1", "duration": 5, "file_size": 20_000, **extra}}
 
 
-def _preparar(monkeypatch, deployment="gpt-4o-transcribe", texto="gastei quinze no mercado"):
+def _preparar(monkeypatch, endpoint="https://speech.exemplo", texto="gastei quinze no mercado"):
     tg, repo = _montar(monkeypatch)
     tg = TelegramComAudio(tg)
     transcritor, agente = TranscritorFake(texto), AgenteFake()
@@ -47,7 +47,7 @@ def _preparar(monkeypatch, deployment="gpt-4o-transcribe", texto="gastei quinze 
     monkeypatch.setattr(fa, "_transcritor", lambda: transcritor)
     monkeypatch.setattr(fa, "_agente", lambda: agente)
     monkeypatch.setattr(fa, "get_settings",
-                        lambda: Settings("", "", "", "agente", "", "orcamento", "America/Sao_Paulo", deployment))
+                        lambda: Settings("", "", "", "agente", "", "orcamento", "America/Sao_Paulo", endpoint))
     return tg, transcritor, agente
 
 
@@ -70,8 +70,8 @@ def test_voz_longa_demais_e_recusada_sem_transcrever(monkeypatch):
     assert "muito longo" in tg.enviadas[0][1] and transcritor.recebido is None and agente.textos == []
 
 
-def test_voz_sem_deployment_configurado_mantem_o_aviso_antigo(monkeypatch):
-    tg, transcritor, agente = _preparar(monkeypatch, deployment="")
+def test_voz_sem_endpoint_configurado_mantem_o_aviso_antigo(monkeypatch):
+    tg, transcritor, agente = _preparar(monkeypatch, endpoint="")
     fa._tratar_mensagem(_voz())
     assert tg.enviadas[0][1] == "Por enquanto entendo texto e foto." and transcritor.recebido is None
 

@@ -10,6 +10,6 @@
     "COSMOS_ENDPOINT": "https://<conta>.documents.azure.com:443/",
     "COSMOS_DATABASE": "orcamento",
     "TIMEZONE": "America/Sao_Paulo",
-    "TRANSCRIBE_DEPLOYMENT": "<opcional: deployment de transcrição (gpt-4o-transcribe ou whisper); vazio desliga a voz>"
+    "SPEECH_ENDPOINT": "<opcional: https://<recurso>.cognitiveservices.azure.com (Azure Speech); vazio desliga a voz>"
   }
 }

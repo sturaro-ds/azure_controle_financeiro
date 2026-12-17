@@ -1,25 +1,37 @@
-"""Transcrição de áudio (mensagem de voz do Telegram -> texto) com um deployment do Foundry.
+"""Transcrição de áudio (mensagem de voz do Telegram -> texto) com a Fast Transcription do Azure Speech.
 
-O texto transcrito segue o mesmo caminho de uma mensagem digitada; nada aqui mexe no agente.
+Usa o próprio recurso do Foundry (kind AIServices já inclui o Speech); a identidade da Function entra pelo papel
+"Foundry User" (Microsoft.CognitiveServices/*), sem chave. O texto transcrito segue o mesmo caminho de uma
+mensagem digitada; nada aqui mexe no agente.
+Referência: https://learn.microsoft.com/azure/ai-services/speech-service/fast-transcription-create
 """
-from azure.ai.projects import AIProjectClient
+import json
+
+import httpx
 from azure.identity import DefaultAzureCredential
 
-# Mensagens de voz do Telegram são OGG/Opus; a API de transcrição aceita o formato direto.
-NOME_ARQUIVO = "voz.ogg"
-TIPO_ARQUIVO = "audio/ogg"
+ESCOPO = "https://cognitiveservices.azure.com/.default"
+API_VERSION = "2025-10-15"
 
 
 class Transcritor:
-    def __init__(self, project_endpoint: str, deployment: str):
-        self._deployment = deployment
-        project = AIProjectClient(endpoint=project_endpoint, credential=DefaultAzureCredential())
-        self._openai = project.get_openai_client()  # sem agent_name: é chamada de modelo, não do agente
+    def __init__(self, speech_endpoint: str, locale: str = "pt-BR"):
+        # Ex.: https://proj-foundry-04.cognitiveservices.azure.com (precisa do subdomínio próprio do recurso)
+        self._url = f"{speech_endpoint.rstrip('/')}/speechtotext/transcriptions:transcribe"
+        self._locale = locale
+        self._credencial = DefaultAzureCredential()
 
     def transcrever(self, audio: bytes) -> str:
-        resp = self._openai.audio.transcriptions.create(
-            model=self._deployment,
-            file=(NOME_ARQUIVO, audio, TIPO_ARQUIVO),
-            language="pt",
+        token = self._credencial.get_token(ESCOPO).token
+        resp = httpx.post(
+            self._url,
+            params={"api-version": API_VERSION},
+            headers={"Authorization": f"Bearer {token}"},
+            # O Telegram manda OGG/Opus, formato aceito direto; a API reconhece pelo conteúdo.
+            files={"audio": ("voz.ogg", audio, "audio/ogg"),
+                   "definition": (None, json.dumps({"locales": [self._locale]}), "application/json")},
+            timeout=30,
         )
-        return (resp.text or "").strip()
+        resp.raise_for_status()
+        frases = resp.json().get("combinedPhrases") or []
+        return " ".join(f.get("text", "") for f in frases).strip()

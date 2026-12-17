@@ -17,7 +17,7 @@ class Settings:
     cosmos_endpoint: str
     cosmos_database: str
     timezone: str
-    transcribe_deployment: str = ""  # vazio = voz desligada; o bot segue entendendo texto e foto
+    speech_endpoint: str = ""  # vazio = voz desligada; o bot segue entendendo texto e foto
 
 
 @lru_cache
@@ -30,5 +30,5 @@ def get_settings() -> Settings:
         cosmos_endpoint=os.environ["COSMOS_ENDPOINT"],
         cosmos_database=os.environ.get("COSMOS_DATABASE", "orcamento"),
         timezone=os.environ.get("TIMEZONE", "America/Sao_Paulo"),
-        transcribe_deployment=os.environ.get("TRANSCRIBE_DEPLOYMENT", ""),
+        speech_endpoint=os.environ.get("SPEECH_ENDPOINT", ""),
     )
