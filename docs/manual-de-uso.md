@@ -57,6 +57,8 @@ Escreva do jeito que falaria. O agente descobre valor, categoria, data e se é f
 
 **Foto de nota ou recibo:** envie a foto (com ou sem legenda). O bot lê o valor, o local e a data.
 
+**Mensagem de voz:** grave um áudio de até 1 minuto (`gastei quinze no mercado`). O bot responde `🎙️ Entendi: "…"` e segue como se você tivesse escrito, então confira o valor no cartão de confirmação.
+
 **Confirmação:** todo lançamento chega com os botões **Confirmar** e **Cancelar**. Só os confirmados entram nos resumos.
 
 **Quando falta informação**, o bot pergunta em vez de adivinhar: sem valor (`gastei no mercado`), fatura de cartão (para não contar duas vezes as compras já lançadas) ou transferência.
@@ -122,7 +124,7 @@ Só lançamentos **confirmados** entram na conta.
 | Quando | O que fazer |
 | --- | --- |
 | Dia 1 | `/planejar`: copie o mês anterior e ajuste (`mercado variável 1300`) |
-| No dia a dia | Escreva `mercado 87,50` ou mande a foto da nota e toque em **Confirmar** |
+| No dia a dia | Escreva `mercado 87,50` fale num áudio ou mande a foto da nota e toque em **Confirmar** |
 | Quando quiser | `/resumo` mostra o saldo e uma barra por categoria |
 
 Lembretes rápidos: fixa se repete todo mês e variável muda (diga na mensagem para forçar); verde, azul, laranja e vermelho significam em dia, dentro do plano, perto do limite e estourou; `/manual` abre o guia de novo.
@@ -150,4 +152,4 @@ Para ver o desenho completo, use `/resumo`.
 ## 9. Privacidade
 
 - Cada pessoa vê apenas os próprios dados; o código decide quem é você pelo seu id do Telegram, nunca o texto da mensagem.
-- Não envie senhas ou números completos de cartão. Fotos de nota são lidas só para extrair os dados do lançamento.
+- Não envie senhas ou números completos de cartão. Fotos de nota são lidas só para extrair os dados do lançamento, e áudios são transcritos para texto (o arquivo não é guardado).

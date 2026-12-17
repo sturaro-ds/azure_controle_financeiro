@@ -23,7 +23,7 @@ SLIDES: list[dict] = [
     {"kicker": "MANUAL", "titulo": "Seu orçamento\nno Telegram", "blocos": [
         ("p", "O caminho é simples: planejar o mês, lançar o que acontece e conferir o resultado."),
         ("pt", "1 · Planejar: quanto você pretende ganhar e gastar"),
-        ("pt", "2 · Lançar: escreva ou mande a foto da nota"),
+        ("pt", "2 · Lançar: escreva, fale ou mande a foto da nota"),
         ("pt", "3 · Conferir: o /resumo compara planejado e realizado"),
         ("p", "Use os botões ‹ › abaixo para avançar. Para voltar aqui, envie /manual."),
     ]},
@@ -88,6 +88,7 @@ SLIDES: list[dict] = [
     ]},
     {"kicker": "2 · LANÇAR", "titulo": "Foto da nota,\nconfirmação num toque", "blocos": [
         ("pt", "Envie a foto do recibo, com ou sem legenda. O bot lê valor, local e data."),
+        ("pt", "Ou grave um áudio de até 1 minuto: o bot mostra o que entendeu e segue como se você tivesse escrito."),
         ("pt", "Todo lançamento chega com os botões Confirmar e Cancelar."),
         ("pt", "Só os confirmados entram no resumo."),
         ("pt", "Fatura de cartão: o bot avisa antes de lançar, para você não contar as compras duas vezes."),
@@ -111,7 +112,7 @@ SLIDES: list[dict] = [
     ]},
     {"kicker": "RESUMÃO", "titulo": "A rotina do mês\nem um minuto", "blocos": [
         ("cat", "Dia 1 · Planejar", "/planejar, copie o mês anterior e ajuste: “mercado variável 1300”"),
-        ("cat", "No dia a dia · Lançar", "escreva “mercado 87,50” ou mande a foto da nota e toque em Confirmar"),
+        ("cat", "No dia a dia · Lançar", "escreva “mercado 87,50”, fale num áudio ou mande a foto e toque em Confirmar"),
         ("cat", "Quando quiser · Conferir", "/resumo mostra o saldo e uma barra por categoria"),
         ("cat", "Fixa ou variável", "fixa se repete todo mês; variável muda. Diga na mensagem para forçar"),
         ("cat", "Verde, azul, laranja, vermelho", "em dia, dentro do plano, perto do limite, estourou"),
