@@ -11,7 +11,7 @@ Azure AI Foundry, grava no Cosmos DB e mostra o planejado × realizado em um car
 | Escreve `mercado 87,50` ou manda a foto da nota | O agente extrai valor, categoria, data e se é **fixa** ou **variável**; você confirma com um botão |
 | `/resumo [mês]` | Cartão em imagem: saldo atual e projeção até o fim do mês, receitas e despesas em blocos de fixas e variáveis, com uma barra por categoria (planejado × realizado) |
 | `/planejar [mês]` | Mostra o plano do mês e oferece copiar o anterior (tudo, só fixas ou do zero); lembrete no dia 1, às 8h |
-| `/manual` (ou `/start`) | Manual de uso em carrossel de imagens |
+| `/manual` (ou `/start`) | Manual de uso: menu de temas em imagens (`/start` mostra uma boas-vindas curta) |
 | Pergunta `quanto gastei com mercado?` | O agente consulta o resumo e responde |
 
 Manual completo: [`docs/manual-de-uso.md`](docs/manual-de-uso.md).
@@ -34,7 +34,7 @@ flowchart TB
         subgraph FN["⚡ Azure Functions · Flex Consumption · Python"]
             direction TB
             WH["🔔 telegram_webhook<br/>valida o segredo, identifica o usuário<br/>pelo id do Telegram, evita reprocessar"]
-            CMD["🧭 Comandos sem modelo<br/>/resumo · /planejar · /manual<br/>cartão PNG, cópia do plano, carrossel"]
+            CMD["🧭 Comandos sem modelo<br/>/resumo · /planejar · /manual<br/>cartão PNG, cópia do plano, menu do manual"]
             LOOP["🔁 Loop do agente<br/>chama o modelo, executa as tools,<br/>devolve o resultado"]
             TOOLS["🛠️ Tools<br/>registrar_lancamento · definir_orcamento<br/>consultar_resumo · listar_categorias"]
             AVI["⚠️ Avisos e botões<br/>duplicidade, data futura ou antiga,<br/>outro mês · Confirmar / Cancelar"]
@@ -81,7 +81,7 @@ flowchart TB
 
 | Recurso | Para que serve | O que faz neste projeto |
 | --- | --- | --- |
-| **Telegram** | Interface do usuário | Recebe texto, foto e cliques nos botões; mostra o cartão do `/resumo`, o carrossel do `/manual` e os cartões de confirmação |
+| **Telegram** | Interface do usuário | Recebe texto, foto e cliques nos botões; mostra o cartão do `/resumo`, o menu e os temas do `/manual` e os cartões de confirmação |
 | **Azure Functions** (`telegram_webhook`) | Cérebro de orquestração, sem servidor e com cobrança por uso | Valida o segredo do Telegram, descobre quem é o usuário **pelo código** (nunca pelo modelo), descarta reenvios e decide: comando, clique em botão ou conversa com o agente |
 | **Azure Functions** (`lembrete_mensal`) | Rotina agendada | No dia 1, às 8h (Brasília), convida cada usuário a planejar o mês |
 | **Azure AI Foundry** (Prompt Agent + `gpt-5-mini`) | Entende linguagem natural e lê fotos de nota | Transforma "mercado 87,50" ou a foto do cupom em chamadas de tool (valor, categoria, data, fixa ou variável). Só **pede** as ações; quem executa é a Function |
@@ -133,7 +133,7 @@ sequenceDiagram
 | --- | --- |
 | `docs/` | Arquitetura, decisões (ADRs), glossário, roteiro do portal e o manual de uso |
 | `src/function_app/` | Azure Function: webhook, agente, tools, comandos, gráfico, manual |
-| `src/function_app/core/manual/` | Imagens do carrossel `/manual` (geradas por `scripts/gerar_manual.py`) |
+| `src/function_app/core/manual/` | Imagens do `/manual` (menu e temas) (geradas por `scripts/gerar_manual.py`) |
 | `src/function_app/core/fonts/` | Fonte Inter (licença OFL) usada nas imagens |
 | `src/function_app/core/assets/` | Mascote Stu (gerado por `scripts/gerar_mascote.py`) |
 | `scripts/` | Criar/atualizar o agente, cadastrar usuário, testar o agente no terminal, gerar o manual, registrar o menu de comandos |

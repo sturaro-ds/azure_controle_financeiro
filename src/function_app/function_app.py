@@ -143,7 +143,10 @@ def _tratar_mensagem(msg: dict) -> None:
     if nome_do_comando == "/categorias":
         _telegram().enviar(chat_id, categorias.texto_lista(usuario.categorias))
         return
-    if nome_do_comando in ("/manual", "/start", "/ajuda"):
+    if nome_do_comando == "/start":
+        _telegram().enviar(chat_id, manual.boas_vindas(usuario.nome), manual.botoes_boas_vindas())
+        return
+    if nome_do_comando in ("/manual", "/ajuda"):
         _telegram().enviar_foto(chat_id, manual.ler_slide(0), botoes=manual.botoes(0))
         return
 
@@ -265,6 +268,10 @@ def _tratar_manual_callback(cb: dict, data: str) -> None:
         _telegram().responder_callback(cb["id"], "Ação inválida")
         return
     msg = cb["message"]
+    if "photo" not in msg:  # veio da boas-vindas (texto): não dá para trocar a foto, então envia o slide
+        _telegram().enviar_foto(msg["chat"]["id"], manual.ler_slide(indice), botoes=manual.botoes(indice))
+        _telegram().responder_callback(cb["id"])
+        return
     try:
         _telegram().trocar_foto(msg["chat"]["id"], msg["message_id"], manual.ler_slide(indice), manual.botoes(indice))
     except TelegramErro:

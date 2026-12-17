@@ -1,6 +1,6 @@
 # Manual de uso do bot de orçamento
 
-Este manual explica como usar o bot no Telegram. No próprio bot, o comando `/manual` mostra uma versão em carrossel de imagens.
+Este manual explica como usar o bot no Telegram. No próprio bot, o comando `/manual` abre um menu de temas (Começar em 1 minuto, Lançar, Planejar, Resumo e Categorias) em imagens curtas.
 
 ## 1. Primeiro acesso
 
@@ -12,7 +12,7 @@ Este manual explica como usar o bot no Telegram. No próprio bot, o comando `/ma
 
 | Comando | O que faz |
 | --- | --- |
-| `/manual` | Mostra este manual em carrossel de imagens (use ‹ e › para navegar). `/start` e `/ajuda` fazem o mesmo. |
+| `/manual` | Abre o menu do manual (use ‹ e › dentro de um tema e ☰ Temas para voltar). `/ajuda` faz o mesmo; `/start` mostra uma boas-vindas curta com o botão do guia de 1 minuto. |
 | `/resumo` | Cartão do mês atual: saldo, receitas, despesas e uma barra por categoria (planejado × realizado). |
 | `/resumo 2026-11` ou `/resumo 11/2026` | O mesmo cartão para outro mês. |
 | `/planejar` | Planejamento do mês: mostra o plano e, se o mês estiver vazio, oferece copiar o do mês anterior. |
