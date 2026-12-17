@@ -1,7 +1,7 @@
 """Ponto de entrada da Azure Function (modelo de programação Python v2).
 
 Rota: POST /api/telegram/webhook
-- message        -> agente (texto e/ou foto) -> resposta + botões de confirmação
+- message        -> agente (texto, foto e/ou voz transcrita) -> resposta + botões de confirmação
 - callback_query -> Confirmar/Cancelar um lançamento pendente, direto no Cosmos (sem modelo, ADR-005)
 
 Fase 2: se o tempo de resposta do agente incomodar, o webhook passa a só enfileirar
@@ -28,6 +28,7 @@ from core.models import Status
 from core.repository import Repositorio
 from core.telegram import Telegram, TelegramErro
 from core.tools import Contexto
+from core.transcricao import Transcritor
 
 # O httpx registra a URL de cada chamada em INFO, e a do Telegram contém o token do bot. Sem isso, o token
 # vai parar no Application Insights. O logger de HTTP do SDK do Azure só despeja cabeçalhos (ruído nos logs).
@@ -51,6 +52,33 @@ def _telegram() -> Telegram:
 @lru_cache
 def _agente() -> Agente:
     return Agente(get_settings(), _repo())
+
+
+@lru_cache
+def _transcritor() -> Transcritor:
+    s = get_settings()
+    return Transcritor(s.foundry_project_endpoint, s.transcribe_deployment)
+
+
+# Limites da mensagem de voz: controlam custo e o tempo da Function (o processamento é síncrono).
+VOZ_MAX_SEGUNDOS = 60
+VOZ_MAX_BYTES = 2_000_000
+
+
+def _texto_da_voz(chat_id: int, voz: dict) -> str | None:
+    """Transcreve a mensagem de voz e mostra ao usuário o que foi entendido. None = já respondeu o motivo."""
+    if not get_settings().transcribe_deployment:
+        _telegram().enviar(chat_id, "Por enquanto entendo texto e foto.")
+        return None
+    if voz.get("duration", 0) > VOZ_MAX_SEGUNDOS or voz.get("file_size", 0) > VOZ_MAX_BYTES:
+        _telegram().enviar(chat_id, f"Áudio muito longo: manda de até {VOZ_MAX_SEGUNDOS} segundos, ou escreve.")
+        return None
+    texto = _transcritor().transcrever(_telegram().baixar_arquivo(voz["file_id"]))
+    if not texto:
+        _telegram().enviar(chat_id, "Não consegui entender o áudio. Pode repetir ou escrever?")
+        return None
+    _telegram().enviar(chat_id, f"🎙️ Entendi: \"{texto}\"")  # o usuário vê na hora se ouvimos errado
+    return texto
 
 
 @app.route(route="telegram/webhook", methods=["POST"])
@@ -121,6 +149,11 @@ def _tratar_mensagem(msg: dict) -> None:
         return
 
     texto = msg.get("text") or msg.get("caption")
+    voz = msg.get("voice") or msg.get("audio")
+    if voz and not texto:
+        texto = _texto_da_voz(chat_id, voz)
+        if texto is None:
+            return
     imagem =_telegram().baixar_arquivo(msg["photo"][-1]["file_id"]) if msg.get("photo") else None
     if not texto and not imagem:
         _telegram().enviar(chat_id, "Por enquanto entendo texto e foto.")
