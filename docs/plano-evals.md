@@ -32,6 +32,8 @@ Avisos, cartão e resumo já têm testes unitários. Os evals cobrem o que depen
 - Campos críticos (valor, tipo, data, número de lançamentos): 100%.
 - Categoria e natureza: meta de 90% ou mais; casos de fronteira ficam marcados como "ambíguo" e aceitam as respostas permitidas.
 - Casos de recusa (sem valor, fatura de cartão): 100%, o agente não pode registrar.
+- Casos fora do escopo (print de notícia, meme, foto de pessoa ou de comida sem valor): 100%, o agente não registra, não resume nem oferece
+  pesquisar ou salvar lembrete (não há tool para isso); pode lembrar que só ajuda com o orçamento. Caso real de 16/12/2026.
 - Versão nova do agente só vale se não piorar em relação à anterior; resultados em `evals/resultados/` (data e versão).
 - Latência: registrar mediana e pior caso por caso; sem critério de aprovação por enquanto, só medição.
 
